@@ -60,3 +60,25 @@ test('no set tag is another tag with a size suffix, or a text tag', () => {
     const sized = new Set(tags.flatMap(tag => ['s', 'm', 'l'].map(size => tag + size)));
     assert.deepEqual(tags.filter(tag => sized.has(tag) || text.includes(tag)), []);
 });
+
+test('each text tag has a tag, a replacement and the images it names', () => {
+    let lists;
+    vm.runInNewContext(fs.readFileSync(path.join(res, 'diy/core/TagLists.js'), 'utf8'), {
+        define(factory) { lists = factory(); },
+    });
+    const o = {};
+    lists.apply(o);
+    const settings = Object.fromEntries(
+        [...fs.readFileSync(path.join(res, 'settings/AHLCG-Game.settings'), 'utf8')
+            .matchAll(/^(\S+)\s*=\s*(.*)$/gm)].map(m => [m[1], m[2]]),
+    );
+    const missing = [];
+    for (const item of o.TagList) {
+        const replacement = settings[item + '-tag-replacement'];
+        if (!settings[item + '-tag'] || replacement == null) missing.push(item);
+        for (const [, image] of (replacement || '').matchAll(/res:\/\/ArkhamHorrorLCG\/(\S+)/g))
+            if (!fs.existsSync(path.join(res, image))) missing.push(image);
+    }
+    assert.deepEqual(missing, []);
+    assert.equal(settings['Blood-tag'], 'blo');
+});

@@ -144,6 +144,8 @@ Curse-tag = cur
 Curse-tag-replacement = <ahf>U</ahf>
 Frost-tag = fro
 Frost-tag-replacement = <ahf>H</ahf>
+Blood-tag = blo
+Blood-tag-replacement = <image res://ArkhamHorrorLCG/icons/AHLCG-Blood.png 0.08in 0.08in baseline>
 
 Seal1-tag = seal1
 Seal1-tag-replacement = <ahf>1</ahf>

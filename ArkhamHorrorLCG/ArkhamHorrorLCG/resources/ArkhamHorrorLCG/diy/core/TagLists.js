@@ -31,6 +31,7 @@ define(function () {
             'Bless',
             'Curse',
             'Frost',
+            'Blood',
             'ElderSign',
             'Tentacle',
             'Unique',
