@@ -6,7 +6,7 @@ define(function () {
     var o = {};
     o.basicCollectionList = ['CustomCollection', 'StrangeEons'];
 
-    // Highest: 33 (Hemlock vale)
+    // Highest: 42 (Children of Blood)
     o.standardCollectionList = [
         ['CarnevaleOfHorrors', 'ccarhor', 3], //  3
         ['CoreSet', 'core', 0], //  0
@@ -42,6 +42,15 @@ define(function () {
         ['WarOfTheOuterGods', 'cwotog', 23], // 23
         ['WinifredHabbamock', 'winhab', 19], // 19
         ['TheFeastOfHemlockVale', 'hemloc', 33], // 33
+        ['TheDrownedCity', 'tdcc', 34], // 34
+        ['TheDrownedCityInv', 'tdcp', 35], // 35
+        ['CoreSet2026', 'core26', 36], // 36
+        ['AndrePatel', 'andpat', 37], // 37
+        ['CarolynFern', 'carfer', 38], // 38
+        ['MarieLambeau', 'marlam', 39], // 39
+        ['MiguelDeLaCruz', 'migcru', 40], // 40
+        ['TommyMuldoon', 'tommul', 41], // 41
+        ['ChildrenOfBlood', 'cob', 42], // 42
     ];
 
     return { basic: o.basicCollectionList, standard: o.standardCollectionList };
