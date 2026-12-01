@@ -32,6 +32,8 @@ define(function () {
             'Curse',
             'Frost',
             'Blood',
+            'Day',
+            'Night',
             'ElderSign',
             'Tentacle',
             'Unique',
@@ -61,6 +63,10 @@ define(function () {
             'Resource',
             'Codex',
         ];
+
+        // runes A to Z
+        for (let c = 65; c <= 90; c++)
+            o.TagList.push('Rune' + String.fromCharCode(c));
 
         if (o.bodyFamily === 'Arno Pro') {
             o.TagList.push(

@@ -81,4 +81,7 @@ test('each text tag has a tag, a replacement and the images it names', () => {
     }
     assert.deepEqual(missing, []);
     assert.equal(settings['Blood-tag'], 'blo');
+    assert.equal(settings['Night-tag'], 'night');
+    assert.equal(settings['RuneZ-tag'], 'runez');
+    assert.equal(o.TagList.filter(item => item.startsWith('Rune')).length, 26);
 });
