@@ -38,24 +38,28 @@ test('fills is null unless the side fills and has flavor or victory', () => {
     assert.equal(FillFlavor.fills(settings({ ...TEXT, FillFlavor: '1' }), ['Rules'], ''), null);
 });
 
-test('fills centers flavor, else puts victory at the bottom, by side', () => {
-    assert.deepEqual(plain(FillFlavor.fills(settings({ ...TEXT, FillFlavor: 'yes' }), PARTS, '')), [
-        { part: 'Flavor', alignment: 'Middle' },
-    ]);
-    assert.deepEqual(plain(FillFlavor.fills(settings({ VictoryBack: 'V', FillFlavorBack: '1', FillFlavor: '0' }), PARTS, 'Back')), [
-        { part: 'Victory', alignment: 'Bottom' },
-    ]);
+test('fills lists flavor and victory, by side', () => {
+    assert.deepEqual(plain(FillFlavor.fills(settings({ ...TEXT, FillFlavor: 'yes' }), PARTS, '')), ['Flavor', 'Victory']);
+    assert.deepEqual(plain(FillFlavor.fills(settings({ ...TEXT, Victory: '', FillFlavor: '1' }), PARTS, '')), ['Flavor']);
+    assert.deepEqual(plain(FillFlavor.fills(settings({ VictoryBack: 'V', FillFlavorBack: '1', FillFlavor: '0' }), PARTS, 'Back')), ['Victory']);
 });
 
-test('pads share the total equally, above and below by alignment', () => {
-    const list = [
-        { part: 'Flavor', alignment: 'Middle' },
-        { part: 'Victory', alignment: 'Bottom' },
-    ];
-    assert.deepEqual(plain(FillFlavor.pads(list, 20)), {
-        Flavor: { before: 5, after: 5 },
-        Victory: { before: 10, after: 0 },
+test('pads center flavor above victory, lifted a little off the bottom', () => {
+    assert.deepEqual(plain(FillFlavor.pads(['Flavor', 'Victory'], 40)), {
+        Flavor: { before: 17, after: 17 },
+        Victory: { before: 0, after: 6 },
     });
+    // the lift is at most a quarter of the total
+    assert.deepEqual(plain(FillFlavor.pads(['Flavor', 'Victory'], 8)), {
+        Flavor: { before: 3, after: 3 },
+        Victory: { before: 0, after: 2 },
+    });
+});
+
+test('pads put victory alone near the bottom, and flavor alone above the middle', () => {
+    assert.deepEqual(plain(FillFlavor.pads(['Victory'], 40)), { Victory: { before: 34, after: 6 } });
+    assert.deepEqual(plain(FillFlavor.pads(['Flavor'], 40)), { Flavor: { before: 16, after: 24 } });
+    assert.deepEqual(plain(FillFlavor.pads(['Flavor'], 0)), { Flavor: { before: 0, after: 0 } });
 });
 
 test('solve finds the padding that fills the height', () => {
@@ -136,7 +140,7 @@ test('paintFilledBody draws one box with the pads that fill the region', () => {
     assert.ok(points > 59 && points <= 60, text);
     const last = padsSeen[padsSeen.length - 1];
     assert.equal(last.Flavor.before, last.Flavor.after);
-    assert.equal('Victory' in last, false);
+    assert.equal(last.Victory.after, 6);
     assert.equal(b.markupText, 'all');
     assert.equal(b.fitting, 'scale');
 });

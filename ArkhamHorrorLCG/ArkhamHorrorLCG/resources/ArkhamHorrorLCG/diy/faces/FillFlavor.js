@@ -1,7 +1,8 @@
 // Flavor text centered in the space the other parts leave, and victory text
 // at the bottom of the body, as space in the body's markup, when
-// FillFlavor<suffix> is set: Flavor takes the leftover space evenly above and
-// below; without Flavor, Victory takes it above.
+// FillFlavor<suffix> is set. Victory sits a little above the bottom; Flavor
+// takes the rest of the leftover space evenly above and below, or, without
+// Victory, a little more below, as text looks low when centered exactly.
 //
 // On a text block face (see TextBlocks), it puts a victory block that ends
 // the side at the bottom.
@@ -9,7 +10,11 @@
 // Module: returns { KEY, isOn, setDefault, fills, pads, solve }.
 define(function () {
     const KEY = 'FillFlavor';
-    const ABOVE = { Middle: 0.5, Bottom: 1 };
+    // the share of Flavor's space above it, with and without Victory
+    const MIDDLE = 0.5;
+    const HIGH = 0.4;
+    // the space below Victory, in points, at most a quarter of the total
+    const LIFT = 6;
 
     function isOn(value) {
         return ['1', 'yes', 'true'].includes(String(value).toLowerCase());
@@ -37,29 +42,30 @@ define(function () {
         );
     }
 
-    // the part that takes the leftover space, as [ { part, alignment } ], or
-    // null when the side doesn't fill or has neither part
+    // the parts that take the leftover space, of Flavor and Victory, or null
+    // when the side doesn't fill or has neither part
     function fills(settings, parts, suffix) {
         if (!isOn(settings.get(KEY + suffix, '0'))) return null;
-        if (hasText(settings, parts, 'Flavor', suffix))
-            return [{ part: 'Flavor', alignment: 'Middle' }];
-        if (hasText(settings, parts, 'Victory', suffix))
-            return [{ part: 'Victory', alignment: 'Bottom' }];
-        return null;
+        var list = ['Flavor', 'Victory'].filter(function (part) {
+            return hasText(settings, parts, part, suffix);
+        });
+        return list.length > 0 ? list : null;
     }
 
     // the space above and below each part, in points, sharing total:
     // { <part>: { before, after } }
     function pads(list, total) {
         var result = {};
-        var share = total / list.length;
-        list.forEach(function (entry) {
-            let above = ABOVE[entry.alignment];
-            result[entry.part] = {
-                before: share * above,
-                after: share * (1 - above),
-            };
-        });
+        var victory = list.indexOf('Victory') >= 0;
+        var flavor = list.indexOf('Flavor') >= 0;
+        var lift = victory ? Math.min(LIFT, total / 4) : 0;
+        var rest = total - lift;
+        if (flavor) {
+            let above = victory ? MIDDLE : HIGH;
+            result.Flavor = { before: rest * above, after: rest * (1 - above) };
+        }
+        if (victory)
+            result.Victory = { before: flavor ? 0 : rest, after: lift };
         return result;
     }
 
