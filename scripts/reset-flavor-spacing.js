@@ -1,11 +1,11 @@
 /*
- * Sets the spacing before flavor text to 0 on the open project's AHLCG
- * cards whose flavor text is centered vertically.
+ * Sets the spacing before flavor and victory text to 0 on the open
+ * project's AHLCG cards whose flavor text is centered vertically.
  *
  * A side counts when its "Center flavor text vertically" box is checked.
- * Only sides with flavor text are changed. The spacing before flavor is the
- * spacing after Rules, whether or not Rules has text. With AFTER_FLAVOR true,
- * the spacing after the flavor text is set to 0 as well.
+ * The spacing after Rules, whether or not Rules has text, is set to 0 when
+ * the side has flavor or victory text; the spacing after Flavor, which comes
+ * before victory, when it has victory text.
  *
  * Run from the Quickscript window, or with Run on the script in the project,
  * with a project open. It changes nothing
@@ -15,8 +15,6 @@
  */
 
 var APPLY = false;
-
-var AFTER_FLAVOR = false;
 
 var BACKUP_FOLDER = 'flavor-spacing-backup';
 
@@ -48,16 +46,16 @@ function spaced(settings, key) {
     return spacing != null && Number(spacing) > 0 ? [[key, String(spacing)]] : [];
 }
 
-// the spacing keys next to the side's flavor text that are above 0, as
-// [ key, value ] pairs; none unless the side centers its flavor text
+// the spacing keys before the side's flavor and victory text that are above
+// 0, as [ key, value ] pairs; none unless the side centers its flavor text
 function spacingAroundFlavor(settings, side) {
-    if (
-        !isOn(settings.get('FillFlavor' + side)) ||
-        text(settings, 'Flavor' + side) === ''
-    )
-        return [];
-    var found = spaced(settings, 'Rules' + side + 'Spacing');
-    if (AFTER_FLAVOR)
+    if (!isOn(settings.get('FillFlavor' + side))) return [];
+    var flavor = text(settings, 'Flavor' + side) !== '';
+    var victory = text(settings, 'Victory' + side) !== '';
+    var found = [];
+    if (flavor || victory)
+        found = found.concat(spaced(settings, 'Rules' + side + 'Spacing'));
+    if (victory)
         found = found.concat(spaced(settings, 'Flavor' + side + 'Spacing'));
     return found;
 }
@@ -126,9 +124,7 @@ function run() {
     var failed = 0;
     println(
         (APPLY ? 'Changing' : 'Would change (APPLY is false)') +
-            ' spacing ' +
-            (AFTER_FLAVOR ? 'around' : 'before') +
-            ' centered flavor text:'
+            ' spacing before centered flavor and victory text:'
     );
     for (var i = 0; i < files.length; ++i) {
         var file = files[i];

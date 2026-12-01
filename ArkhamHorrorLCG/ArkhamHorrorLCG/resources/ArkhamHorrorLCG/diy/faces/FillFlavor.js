@@ -3,13 +3,31 @@
 // FillFlavor<suffix> is set: Flavor takes the leftover space evenly above and
 // below; without Flavor, Victory takes it above.
 //
-// Module: returns { KEY, isOn, fills, pads, solve }.
+// On a text block face (see TextBlocks), it puts a victory block that ends
+// the side at the bottom.
+//
+// Module: returns { KEY, isOn, setDefault, fills, pads, solve }.
 define(function () {
     const KEY = 'FillFlavor';
     const ABOVE = { Middle: 0.5, Bottom: 1 };
 
     function isOn(value) {
         return ['1', 'yes', 'true'].includes(String(value).toLowerCase());
+    }
+
+    // sets the face's FillFlavor<suffix> to off where it has none; project,
+    // if given, holds the project's value, which a side still off takes
+    function setDefault(face, diy, faceIndex, keep, project) {
+        var key = KEY + face.suffix(faceIndex);
+        var fill = {};
+        fill[key] = '0';
+        face.setSettings(diy, keep, fill);
+        if (
+            project != null &&
+            KEY in project &&
+            String(diy.settings.get(key)) === '0'
+        )
+            diy.settings.set(key, project[KEY]);
     }
 
     function hasText(settings, parts, part, suffix) {
@@ -73,6 +91,7 @@ define(function () {
     return {
         KEY: KEY,
         isOn: isOn,
+        setDefault: setDefault,
         fills: fills,
         pads: pads,
         solve: solve,

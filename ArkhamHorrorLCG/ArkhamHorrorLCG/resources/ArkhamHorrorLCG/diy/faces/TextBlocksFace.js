@@ -6,6 +6,7 @@ define([
     'faces/CollectorInfo',
     'faces/Face',
     'faces/FaceUtils',
+    'faces/FillFlavor',
     'faces/TextBlocks',
     'se/common',
     'se/imageutils',
@@ -15,6 +16,7 @@ define([
     CollectorInfo,
     Face,
     FaceUtils,
+    FillFlavor,
     TextBlocks,
     common,
     imageutils,
@@ -35,7 +37,14 @@ define([
     // the block styles offered in the editor
     TextBlocksFace.prototype.blockStyles = TextBlocks.Styles;
 
-    TextBlocksFace.prototype.setDefaults = function (diy, faceIndex, keep) {
+    // project, if given, holds the project's FillFlavor, which a side still
+    // at the default takes
+    TextBlocksFace.prototype.setDefaults = function (
+        diy,
+        faceIndex,
+        keep,
+        project
+    ) {
         var suffix = this.suffix(faceIndex);
         var values = TextBlocks.defaults(suffix);
         values['ScaleModifier' + suffix] = '100';
@@ -47,6 +56,8 @@ define([
         if (faceIndex !== 0) values['Title' + suffix] = '';
 
         this.setSettings(diy, keep, values);
+        if (this.fillsFlavor())
+            FillFlavor.setDefault(this, diy, faceIndex, keep, project);
     };
 
     // every block either side has, so both sides list them alike
@@ -99,6 +110,14 @@ define([
             TextBlocks.createPanel(diy, this, bindings, faceIndex),
             'wrap, pushx, growx'
         );
+        if (this.fillsFlavor()) {
+            let fillCheck = new ui.checkBox(
+                strings.string('AHLCG-FillVictory'),
+                false
+            );
+            this.bind(bindings, faceIndex, FillFlavor.KEY, fillCheck);
+            textTab.place(fillCheck, 'wrap');
+        }
         if (this.hasTracker) textTab.place(trackerPanel, 'wrap, pushx, growx');
 
         var scaleSpinner = new ui.spinner(50, 150, 1, 100);
@@ -185,6 +204,11 @@ define([
             {
                 top: top,
                 trackerHeight: tracker.length > 0 ? trackerHeight : 0,
+                fillVictory:
+                    this.fillsFlavor() &&
+                    FillFlavor.isOn(
+                        diy.settings.get(FillFlavor.KEY + suffix, '0')
+                    ),
             }
         );
     };

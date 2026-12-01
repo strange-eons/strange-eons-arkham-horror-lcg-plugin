@@ -119,17 +119,8 @@ define([
         });
         this.setSettings(diy, keep, spacing);
 
-        if (!this.fillsFlavor()) return;
-        var key = FillFlavor.KEY + suffix;
-        var fill = {};
-        fill[key] = '0';
-        this.setSettings(diy, keep, fill);
-        if (
-            project != null &&
-            FillFlavor.KEY in project &&
-            String(diy.settings.get(key)) === '0'
-        )
-            diy.settings.set(key, project[FillFlavor.KEY]);
+        if (this.fillsFlavor())
+            FillFlavor.setDefault(this, diy, faceIndex, keep, project);
     };
 
     CardFace.prototype.clearType = function (diy, faceIndex) {

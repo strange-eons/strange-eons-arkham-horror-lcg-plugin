@@ -371,7 +371,8 @@ define([
     // Paints blocks in the face's Body region and story text in its Story region,
     // ending above the tracking box. boxes: traits, header, story, body.
     // layout: top, where a first intro or token block starts; trackerHeight,
-    // in percent, 0 without a tracking box.
+    // in percent, 0 without a tracking box; fillVictory, whether a victory
+    // block that is the last block drawn sits at the bottom of the text.
     function paint(g, diy, sheet, face, boxes, blocks, scaleModifier, layout) {
         var settings = diy.settings;
         var o = FaceUtils.plugin();
@@ -499,6 +500,16 @@ define([
         var partition = partsOf(blocks);
         var parts = partition.parts,
             nonEmpty = partition.nonEmpty;
+        // the last block drawn: a rule only ahead of text
+        var last = -1;
+        blocks.forEach(function (block, i) {
+            if (
+                block.style === 'rule'
+                    ? nonEmpty[parts[i]]
+                    : block.text.length > 0
+            )
+                last = i;
+        });
         var partCount = parts.length > 0 ? parts[parts.length - 1] + 1 : 1;
         var firstPartHasHeader = blocks.some(function (block, i) {
             return (
@@ -714,6 +725,8 @@ define([
                     break;
                 case 'victory':
                     y += block.spacing;
+                    if (layout.fillVictory && i === last)
+                        y = Math.max(y, region.y + region.height - height);
                     b.box.draw(
                         g,
                         new Rectangle(region.x, y, region.width, height)

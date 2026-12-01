@@ -8,8 +8,7 @@ const script = path.join(__dirname, '../scripts/reset-flavor-spacing.js');
 // compiled once, so coverage counts every run; the flags come from options
 const compiled = new vm.Script(
     fs.readFileSync(script, 'utf8')
-        .replace('var APPLY = false;', 'var APPLY = options.apply;')
-        .replace('var AFTER_FLAVOR = false;', 'var AFTER_FLAVOR = options.after;'),
+        .replace('var APPLY = false;', 'var APPLY = options.apply;'),
     { filename: script }
 );
 
@@ -48,8 +47,8 @@ function member(name, kids) {
     };
 }
 
-// runs the script with APPLY and AFTER_FLAVOR as given; returns what it printed and did
-function run({ apply, after = false, cards, open = {}, noProject = false, edt = true }) {
+// runs the script with APPLY as given; returns what it printed and did
+function run({ apply, cards, open = {}, noProject = false, edt = true }) {
     const out = { lines: [], written: [], copied: [], synced: 0, waits: 0 };
     const kids = Object.keys(cards).map(name => member('project/' + name));
     const project = {
@@ -59,7 +58,7 @@ function run({ apply, after = false, cards, open = {}, noProject = false, edt = 
     };
     let onEdt = edt;
     const context = {
-        options: { apply, after },
+        options: { apply },
         println: line => out.lines.push(String(line)),
         importClass() {},
         java: { io: {}, nio: { file: {} }, awt: {} },
@@ -93,7 +92,7 @@ test('a dry run lists centered flavor sides and changes nothing', () => {
     const card = new DIY(centered);
     const out = run({ apply: false, cards: { 'a.eon': card } });
     assert.deepEqual(out.lines, [
-        'Would change (APPLY is false) spacing before centered flavor text:',
+        'Would change (APPLY is false) spacing before centered flavor and victory text:',
         '  a.eon: RulesSpacing 4 -> 0',
         '1 card(s) to change.',
     ]);
@@ -122,17 +121,17 @@ test('apply zeroes only the spacing after Rules, with or without text, backed up
     assert.equal(out.lines.at(-1), 'Backups of changed files are in flavor-spacing-backup.');
 });
 
-test('AFTER_FLAVOR also zeroes the spacing after flavor', () => {
+test('victory text also zeroes the spacing after flavor, and after Rules without flavor', () => {
     const cards = {
-        'a.eon': new DIY(centered),
-        // empty Rules: its spacing and after
-        'b.eon': new DIY({ FillFlavorBack: '1', FlavorBack: 'F', FlavorBackSpacing: '2', RulesBackSpacing: '4', KeywordsBackSpacing: '1' }),
+        'a.eon': new DIY({ ...centered, Victory: 'V' }),
+        // no flavor: the spacing after Rules and the empty Flavor both come before victory
+        'b.eon': new DIY({ FillFlavorBack: '1', VictoryBack: 'V', FlavorBackSpacing: '2', RulesBackSpacing: '4', KeywordsBackSpacing: '1' }),
         // nothing to change
-        'c.eon': new DIY({ ...centered, RulesSpacing: '0', FlavorSpacing: '0' }),
+        'c.eon': new DIY({ ...centered, Victory: 'V', RulesSpacing: '0', FlavorSpacing: '0' }),
     };
-    const out = run({ apply: true, after: true, cards });
+    const out = run({ apply: true, cards });
     assert.deepEqual(out.lines.slice(0, 3), [
-        'Changing spacing around centered flavor text:',
+        'Changing spacing before centered flavor and victory text:',
         '  a.eon: RulesSpacing 4 -> 0, FlavorSpacing 3 -> 0',
         '  b.eon: RulesBackSpacing 4 -> 0, FlavorBackSpacing 2 -> 0',
     ]);
@@ -143,7 +142,7 @@ test('AFTER_FLAVOR also zeroes the spacing after flavor', () => {
     assert.deepEqual(out.written, ['project/a.eon', 'project/b.eon']);
 });
 
-test('sides off, without the setting or without flavor, and other cards, are skipped', () => {
+test('sides off, without the setting or without flavor and victory, and other cards, are skipped', () => {
     const cards = {
         'unset.eon': new DIY({ Rules: 'R', RulesSpacing: '4', Flavor: 'F' }),
         'off.eon': new DIY({ ...centered, FillFlavor: '0' }),

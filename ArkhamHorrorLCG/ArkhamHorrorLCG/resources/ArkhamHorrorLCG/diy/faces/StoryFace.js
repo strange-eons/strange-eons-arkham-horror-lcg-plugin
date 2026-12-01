@@ -19,8 +19,20 @@ define([
     StoryFace.prototype.compactEncounterTotal = true;
     StoryFace.prototype.usesTemplateReplacement = true;
 
-    StoryFace.prototype.setDefaults = function (diy, faceIndex, keep) {
-        TextBlocksFace.prototype.setDefaults.call(this, diy, faceIndex, keep);
+    // FillFlavor<suffix> puts a victory block that ends the side at the
+    // bottom (see TextBlocks)
+    StoryFace.prototype.fillsFlavor = function () {
+        return true;
+    };
+
+    StoryFace.prototype.setDefaults = function (diy, faceIndex, keep, project) {
+        TextBlocksFace.prototype.setDefaults.call(
+            this,
+            diy,
+            faceIndex,
+            keep,
+            project
+        );
         this.setValues(diy, faceIndex, keep, { StoryClass: 'Default' });
     };
 
