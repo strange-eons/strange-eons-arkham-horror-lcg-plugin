@@ -244,10 +244,12 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
         portrait.paint(g, sheet.getRenderTarget());
     }
 
-    // the portrait as placed in its clip, as a bitmap of region at the pixels
-    // g draws it with
-    function portraitBitmap(g, diy, sheet, portrait, region) {
+    // the portrait as placed in its clip, drawn to box, as a bitmap of region
+    // at the pixels g draws it with
+    function portraitBitmap(g, diy, sheet, portrait, region, box) {
         var size = pixelSize(g, region);
+        var sx = size.width / region.width;
+        var sy = size.height / region.height;
         var image = imageutils.ImageUtils.create(size.width, size.height, true);
         var ig = image.createGraphics();
         try {
@@ -256,10 +258,10 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
                 RenderingHints.VALUE_INTERPOLATION_BICUBIC
             );
             paintPortraitIn(ig, sheet, portrait, portraitClip(diy, portrait), {
-                x: 0,
-                y: 0,
-                width: size.width,
-                height: size.height,
+                x: (box.x - region.x) * sx,
+                y: (box.y - region.y) * sy,
+                width: box.width * sx,
+                height: box.height * sy,
             });
         } finally {
             ig.dispose();
@@ -295,8 +297,16 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
             let region = face.collectorRegion(diy, 'ReturnEncounterIcon', true);
             let iconRegion, icon;
             if (custom) {
-                iconRegion = customEncounterClip(diy, sheet, face, portrait);
-                icon = portraitBitmap(g, diy, sheet, portrait, iconRegion);
+                // the whole disc, as the icon is not clipped
+                iconRegion = region;
+                icon = portraitBitmap(
+                    g,
+                    diy,
+                    sheet,
+                    portrait,
+                    region,
+                    customEncounterClip(diy, sheet, face, portrait)
+                );
             } else {
                 iconRegion = face.collectorRegion(diy, 'EncounterIcon', true);
                 icon = setIconBitmap(

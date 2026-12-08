@@ -146,7 +146,7 @@ test('a filled return-to disc cuts out the returned set icon where the face draw
     assert.deepEqual([t.x, t.y, t.sx, t.sy], [15, 10, 1, 1]);
 });
 
-test('a custom return-to icon is cut out as placed in its portrait, at the face\'s own clip', () => {
+test('a custom return-to icon is cut out as placed in its portrait, at the face\'s own clip, unclipped across the disc', () => {
     const drawn = [];
     const g = { getTransform: () => ({ getScaleX: () => 2 }), drawImage: image => drawn.push(image) };
     const portraitClip = { x: 100, y: 100, width: 28, height: 28, getWidth: () => 28, getHeight: () => 28 };
@@ -164,9 +164,9 @@ test('a custom return-to icon is cut out as placed in its portrait, at the face\
     const sheet = { getSheetIndex: () => 0, getRenderTarget: () => 'target' };
     collectorInfo([]).paintEncounterIcon(g, card, sheet, fillFace({ encounterClip: () => own }), { encounter: portrait });
     const [, [icon, t]] = drawn[0].drawn;
-    assert.deepEqual([icon.w, icon.h], [48, 48]);
-    assert.deepEqual(icon.drawn, [['translate', 0, 0], ['scale', 48 / 28, 48 / 28], ['translate', -100, -100]]);
-    assert.deepEqual([t.x, t.y, t.sx, t.sy], [12, 8, 1, 1]);
+    assert.deepEqual([icon.w, icon.h], [72, 66]);
+    assert.deepEqual(icon.drawn, [['translate', 12, 8], ['scale', 48 / 28, 48 / 28], ['translate', -100, -100]]);
+    assert.deepEqual([t.x, t.y, t.sx, t.sy], [0, 0, 1, 1]);
 });
 
 test('a built-in collection icon is a bitmap at the pixels the region is drawn with', () => {
@@ -257,6 +257,10 @@ function recordingPortrait(key, minimum = false) {
         getScaleUsesMinimum: () => p.minimum,
         setScaleUsesMinimum(value) { p.minimum = value; p.fired++; },
         installDefault() { p.installedMinimum = p.minimum; },
+        clipping: true,
+        clipSets: 0,
+        getClipping: () => p.clipping,
+        setClipping(value) { p.clipping = value; p.clipSets++; },
     };
     return p;
 }
@@ -371,6 +375,10 @@ function placed(scale, panX = 0, panY = 0, size = [100, 200], source = 'icon.svg
         setScale(v) { p.scale = v; p.sets.push('scale'); },
         setPanX(v) { p.panX = v; p.sets.push('panX'); },
         setPanY(v) { p.panY = v; p.sets.push('panY'); },
+        clipping: true,
+        clipSets: 0,
+        getClipping: () => p.clipping,
+        setClipping(value) { p.clipping = value; p.clipSets++; },
     };
     return p;
 }
@@ -485,11 +493,19 @@ test('updateCollector moves the encounter portrait to the new face key, keeps th
     assert.equal(handler.portraits[1].key, 'New-Encounter');
     assert.equal(handler.portraits[1].scale, 28 / 200);
     assert.deepEqual(kinds, [['Collection', 'AHLCG-Face-Collection'], ['Encounter', 'New-Encounter']]);
+    assert.equal(collection.clipping, true, 'collection icon still clipped');
+    assert.equal(handler.portraits[1].clipping, false, 'encounter icon clip only sizes it');
+
+    const kept = handler.portraits[1];
+    handler.updateCollector({ settings });
+    assert.equal(handler.portraits[1], kept);
+    assert.equal(kept.clipSets, 1, 'an unclipped portrait is left alone');
 
     handler.portraitKinds = [];
     handler.portraits = [];
     handler.updateCollector({ settings });
     assert.deepEqual(Array.from(handler.portraits, p => p.key), ['AHLCG-Face-Collection', 'New-Encounter']);
+    assert.deepEqual(Array.from(handler.portraits, p => p.clipping), [true, false]);
 });
 
 test('an encounter portrait already under the face key is kept as is', () => {

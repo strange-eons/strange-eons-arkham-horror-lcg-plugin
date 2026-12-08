@@ -286,13 +286,16 @@ define([
                 this.usesKind(FACE_BACK, kind)
             );
         }, this);
-        // an encounter portrait follows a change of face to its key
+        // an encounter portrait follows a change of face to its key, and its
+        // clip only sizes it
         var portraits = kinds.map(function (kind) {
             var portrait = this.findPortrait(kind);
-            if (portrait == null) return this.createPortrait(diy, kind);
-            return kind === 'Encounter'
-                ? this.rekeyEncounter(diy, portrait)
-                : portrait;
+            if (portrait == null) portrait = this.createPortrait(diy, kind);
+            else if (kind === 'Encounter')
+                portrait = this.rekeyEncounter(diy, portrait);
+            if (kind === 'Encounter' && portrait.getClipping())
+                portrait.setClipping(false);
+            return portrait;
         }, this);
 
         this.portraitKinds = kinds;
