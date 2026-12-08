@@ -78,10 +78,18 @@ define([
         return this.template + '-' + this.suffix(faceIndex) + name;
     };
 
-    // key of the custom encounter icon portrait placed by the side, whose
-    // <key>-portrait-clip-region encloses its EncounterIcon region
+    // key of the custom encounter icon portrait placed by the side
     Face.prototype.encounterKey = function (faceIndex) {
         return this.template + '-Encounter';
+    };
+
+    // where the side draws a custom encounter icon: its encounter key's clip
+    // region, or null
+    Face.prototype.encounterClip = function (diy, faceIndex) {
+        var key = this.encounterKey(faceIndex) + '-portrait-clip-region';
+        return diy.settings.get(key) == null
+            ? null
+            : diy.settings.getRegion2D(key);
     };
 
     // with keep, only sets keys the component lacks

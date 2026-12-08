@@ -57,16 +57,30 @@ function faceSettings() {
     return found;
 }
 
-// A face's encounter portrait (Face.encounterKey) clips to its EncounterIcon
-// region in whole pixels; subtype variants share the face's.
+// variants that move a disc a story weakness draws its encounter icon on
+// (an enemy's through its weakness settings)
+const VARIANTS = [
+    'AHLCG-EnemyFace-Weakness-',
+    'AHLCG-EventFace-StoryWeakness-',
+    'AHLCG-SkillFace-StoryWeakness-',
+    'AHLCG-TreacheryFace-StoryWeakness-',
+];
+
+// A face's encounter portrait (Face.encounterKey) clips to a square on
+// quarter unit steps, placed by eye on the crosshair renders; a variant that
+// moves the disc has a clip of its own (CardFace.encounterClip), drawn to
+// but not a portrait's.
 for (const [prefix, { icon }] of Object.entries(regions())) {
-    if (icon == null || !/^AHLCG-\w+Face-(Back-)?$/.test(prefix)) continue;
-    test(`${prefix}Encounter portrait clips to its EncounterIcon region`, () => {
+    const variant = VARIANTS.includes(prefix);
+    if (icon == null || !(variant || /^AHLCG-\w+Face-(Back-)?$/.test(prefix))) continue;
+    test(`${prefix}Encounter portrait clip is a square on quarter unit steps`, () => {
         const values = faceSettings();
         const key = prefix + 'Encounter-portrait-';
-        const [x, y, w, h] = icon;
-        const bounds = [Math.floor(x), Math.floor(y), Math.ceil(x + w) - Math.floor(x), Math.ceil(y + h) - Math.floor(y)];
-        assert.equal(values[key + 'clip-region'], bounds.join(','));
+        assert.ok(values[key + 'clip-region'] != null, 'clip set');
+        const bounds = values[key + 'clip-region'].split(',').map(Number);
+        assert.equal(bounds[2], bounds[3], 'square');
+        for (const value of bounds) assert.ok(Number.isInteger(value * 4), `${value} on a quarter step`);
+        if (variant) return;
         assert.equal(values[key + 'template'], 'ArkhamHorrorLCG/images/empty1x1.png');
         assert.equal(values[key + 'pany'], '0');
         assert.equal(values[key + 'rotation'], '0');

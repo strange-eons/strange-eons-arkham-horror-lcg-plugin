@@ -27,9 +27,10 @@ AHLCG-EventFace-Dash-width = 18
 AHLCG-EventFace-Encounter-overlay-region = 155,248,64,64
 # a story weakness's circle and encounter icon
 AHLCG-EventFace-StoryWeakness-overlay-region = 162,247,54,53
+AHLCG-EventFace-StoryWeakness-Encounter-portrait-clip-region = 172,255,33,33
 AHLCG-EventFace-StoryWeakness-EncounterIcon-region = 176.5,259.25,24,24
 AHLCG-EventFace-StoryWeakness-ReturnEncounterIcon-region = 170,252.75,37,37
-AHLCG-EventFace-Encounter-portrait-clip-region = 175,265,25,25
+AHLCG-EventFace-Encounter-portrait-clip-region = 170.5,261,33,33
 AHLCG-EventFace-Encounter-portrait-pany = 0
 AHLCG-EventFace-Encounter-portrait-rotation = 0
 AHLCG-EventFace-Encounter-portrait-template = ArkhamHorrorLCG/images/empty1x1.png

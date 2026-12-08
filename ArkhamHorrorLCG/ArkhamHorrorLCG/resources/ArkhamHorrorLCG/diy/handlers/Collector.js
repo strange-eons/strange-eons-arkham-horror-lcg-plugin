@@ -203,6 +203,17 @@ define([
         });
     }
 
+    // the icon at its automatic placement: centered, unrotated, fit whole in
+    // its clip
+    function fitPortrait(portrait) {
+        portrait.setPanX(0);
+        portrait.setPanY(0);
+        portrait.setRotation(0);
+        portrait.setScale(
+            portrait.computeDefaultImageScale(portrait.getImage())
+        );
+    }
+
     function numberField(columns) {
         var field = new ui.textField('', columns);
         field.setHorizontalAlignment(JTextField.RIGHT);
@@ -339,12 +350,27 @@ define([
             );
         }
 
+        var fit = new ui.button(
+            strings.string('AHLCG-FitIcon'),
+            null,
+            function fitIcon(actionEvent) {
+                try {
+                    fitPortrait(portrait);
+                    imagePanel.updatePanel();
+                } catch (ex) {
+                    Error.handleUncaught(ex);
+                }
+            }
+        );
+
         var tab = new ui.Grid();
         tab.place(
             panel,
             'wrap, pushx, growx',
             imagePanel,
-            'wrap, pushx, growx'
+            'wrap, pushx, growx',
+            fit,
+            'align right'
         );
         return { panel: tab, title: title, controls: controls };
     }
@@ -400,5 +426,6 @@ define([
         setDefaults: setDefaults,
         update: update,
         createTab: createTab,
+        fitPortrait: fitPortrait,
     };
 });

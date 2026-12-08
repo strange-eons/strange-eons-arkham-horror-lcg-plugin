@@ -175,8 +175,8 @@ define([
         return this.subtype === 'StoryWeakness' ? this.subtype : null;
     };
 
-    // a variant's or weakness's own settings, where it has them
-    CardFace.prototype.key = function (settings, name) {
+    // the variant's or weakness's own setting, or null
+    CardFace.prototype.variantKey = function (settings, name) {
         if (this.keyVariant != null) {
             let key = this.template + '-' + this.keyVariant + '-' + name;
             if (settings.get(key) != null) return key;
@@ -185,7 +185,26 @@ define([
             let key = this.template + '-Weakness-' + name;
             if (settings.get(key) != null) return key;
         }
-        return Face.prototype.key.call(this, settings, name);
+        return null;
+    };
+
+    // a variant's or weakness's own settings, where it has them
+    CardFace.prototype.key = function (settings, name) {
+        return (
+            this.variantKey(settings, name) ||
+            Face.prototype.key.call(this, settings, name)
+        );
+    };
+
+    // a variant or weakness that moves the encounter icon has its own clip
+    CardFace.prototype.encounterClip = function (diy, faceIndex) {
+        var key = this.variantKey(
+            diy.settings,
+            'Encounter-portrait-clip-region'
+        );
+        return key != null
+            ? diy.settings.getRegion2D(key)
+            : Face.prototype.encounterClip.call(this, diy, faceIndex);
     };
 
     CardFace.prototype.createInterface = function (diy, bindings, faceIndex) {

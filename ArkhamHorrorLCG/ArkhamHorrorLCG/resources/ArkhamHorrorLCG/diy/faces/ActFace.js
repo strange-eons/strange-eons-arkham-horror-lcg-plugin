@@ -197,6 +197,17 @@ define([
         return region;
     };
 
+    ActFace.prototype.encounterClip = function (diy, faceIndex) {
+        var region = CardFace.prototype.encounterClip.call(
+            this,
+            diy,
+            faceIndex
+        );
+        return this.reversed && region != null
+            ? ActAgenda.reverse(region)
+            : region;
+    };
+
     // the art's clip region, mirrored on a reversed card
     ActFace.prototype.placeArt = function (diy, portrait) {
         if (portrait == null) return;

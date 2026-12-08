@@ -219,20 +219,66 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
         g.drawImage(image, t, null);
     }
 
-    // The custom icon portrait, placed in its clip region, drawn scaled from
-    // the clip to fit region, centered, keeping its proportions. The clip is
-    // that of the face the portrait's key names.
-    function paintCustomEncounterIcon(g, diy, sheet, portrait, region) {
-        var clip = diy.settings.getRegion(
+    function portraitClip(diy, portrait) {
+        return diy.settings.getRegion(
             portrait.getBaseKey() + '-portrait-clip-region'
         );
-        var box = fitBox(clip, region.x, region.y, region.width, region.height);
+    }
+
+    // where the painted side draws the custom icon: its own clip, else the
+    // portrait's
+    function customEncounterClip(diy, sheet, face, portrait) {
+        return (
+            face.encounterClip(diy, sheet.getSheetIndex()) ||
+            portraitClip(diy, portrait)
+        );
+    }
+
+    // the portrait, placed in its clip region, painted with g scaled from that
+    // clip to fit box
+    function paintPortraitIn(g, sheet, portrait, clip, box) {
+        var fit = fitBox(clip, box.x, box.y, box.width, box.height);
+        g.translate(fit.x, fit.y);
+        g.scale(fit.width / clip.width, fit.height / clip.height);
+        g.translate(-clip.x, -clip.y);
+        portrait.paint(g, sheet.getRenderTarget());
+    }
+
+    // the portrait as placed in its clip, as a bitmap of region at the pixels
+    // g draws it with
+    function portraitBitmap(g, diy, sheet, portrait, region) {
+        var size = pixelSize(g, region);
+        var image = imageutils.ImageUtils.create(size.width, size.height, true);
+        var ig = image.createGraphics();
+        try {
+            ig.setRenderingHint(
+                RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_BICUBIC
+            );
+            paintPortraitIn(ig, sheet, portrait, portraitClip(diy, portrait), {
+                x: 0,
+                y: 0,
+                width: size.width,
+                height: size.height,
+            });
+        } finally {
+            ig.dispose();
+        }
+        return image;
+    }
+
+    // The custom icon portrait, placed in its clip region, drawn scaled from
+    // that clip to the clip of the side painted.
+    function paintCustomEncounterIcon(g, diy, sheet, face, portrait) {
         var saved = g.getTransform();
         try {
-            g.translate(box.x, box.y);
-            g.scale(box.width / clip.width, box.height / clip.height);
-            g.translate(-clip.x, -clip.y);
-            portrait.paint(g, sheet.getRenderTarget());
+            paintPortraitIn(
+                g,
+                sheet,
+                portrait,
+                portraitClip(diy, portrait),
+                customEncounterClip(diy, sheet, face, portrait)
+            );
         } finally {
             g.setTransform(saved);
         }
@@ -247,14 +293,18 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
         if (name.substring(0, 6) === 'Return' && face.fillReturnEncounterIcon) {
             let returned = name.substring(8);
             let region = face.collectorRegion(diy, 'ReturnEncounterIcon', true);
-            let iconRegion = face.collectorRegion(diy, 'EncounterIcon', true);
-            let icon = custom
-                ? portrait.getImage()
-                : setIconBitmap(
-                      g,
-                      ReturnedIcons[returned] || returned,
-                      iconRegion
-                  );
+            let iconRegion, icon;
+            if (custom) {
+                iconRegion = customEncounterClip(diy, sheet, face, portrait);
+                icon = portraitBitmap(g, diy, sheet, portrait, iconRegion);
+            } else {
+                iconRegion = face.collectorRegion(diy, 'EncounterIcon', true);
+                icon = setIconBitmap(
+                    g,
+                    ReturnedIcons[returned] || returned,
+                    iconRegion
+                );
+            }
             paintIcon(g, returnToImage(g, region, iconRegion, icon), region);
             return;
         }
@@ -275,13 +325,7 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
                 true
             );
         } else {
-            paintCustomEncounterIcon(
-                g,
-                diy,
-                sheet,
-                portrait,
-                face.collectorRegion(diy, 'EncounterIcon', true)
-            );
+            paintCustomEncounterIcon(g, diy, sheet, face, portrait);
         }
     }
 

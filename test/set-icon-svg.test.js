@@ -55,6 +55,8 @@ function collectorInfo(calls) {
                     setComposite(composite) { image.drawn.push(composite); },
                     dispose() {},
                     drawImage(src, ...rest) { image.drawn.push([src, ...rest.slice(0, 4)]); },
+                    translate(x, y) { image.drawn.push(['translate', x, y]); },
+                    scale(x, y) { image.drawn.push(['scale', x, y]); },
                 });
                 return image;
             },
@@ -105,12 +107,12 @@ test('a return-to icon paints its own SVG in the return region', () => {
 });
 
 // a face whose return disc and own icon regions differ, as on a treachery
-function fillFace() {
+function fillFace(extra = {}) {
     const regions = {
         ReturnEncounterIcon: { x: 10, y: 20, width: 36, height: 33 },
         EncounterIcon: { x: 17.5, y: 25, width: 21, height: 21 },
     };
-    return face({ fillReturnEncounterIcon: true, collectorRegion: (_, name) => ({ name, ...regions[name] }) });
+    return face({ fillReturnEncounterIcon: true, collectorRegion: (_, name) => ({ name, ...regions[name] }), ...extra });
 }
 
 test('a filled return-to disc is drawn at device pixels, cut to the region', () => {
@@ -144,20 +146,27 @@ test('a filled return-to disc cuts out the returned set icon where the face draw
     assert.deepEqual([t.x, t.y, t.sx, t.sy], [15, 10, 1, 1]);
 });
 
-test('a custom return-to icon is fit whole in the cut out, not stretched', () => {
+test('a custom return-to icon is cut out as placed in its portrait, at the face\'s own clip', () => {
     const drawn = [];
     const g = { getTransform: () => ({ getScaleX: () => 2 }), drawImage: image => drawn.push(image) };
-    const tall = { getWidth: () => 10, getHeight: () => 20 };
-    collectorInfo([]).paintEncounterIcon(
-        g,
-        { settings: settings({ Encounter: 'ReturnToTheGathering', EncounterType: '-1' }) },
-        {},
-        fillFace(),
-        { encounter: { getImage: () => tall } }
-    );
+    const portraitClip = { x: 100, y: 100, width: 28, height: 28, getWidth: () => 28, getHeight: () => 28 };
+    const card = {
+        settings: {
+            ...settings({ Encounter: 'ReturnToTheGathering', EncounterType: '-1' }),
+            getRegion: key => (key === 'AHLCG-TestFace-Encounter-portrait-clip-region' ? portraitClip : null),
+        },
+    };
+    const portrait = {
+        getBaseKey: () => 'AHLCG-TestFace-Encounter',
+        paint: (ig, target) => assert.equal(target, 'target'),
+    };
+    const own = { x: 16, y: 24, width: 24, height: 24 };
+    const sheet = { getSheetIndex: () => 0, getRenderTarget: () => 'target' };
+    collectorInfo([]).paintEncounterIcon(g, card, sheet, fillFace({ encounterClip: () => own }), { encounter: portrait });
     const [, [icon, t]] = drawn[0].drawn;
-    assert.equal(icon, tall);
-    assert.deepEqual([t.x, t.y, t.sx, t.sy], [25.5, 10, 2.1, 2.1]);
+    assert.deepEqual([icon.w, icon.h], [48, 48]);
+    assert.deepEqual(icon.drawn, [['translate', 0, 0], ['scale', 48 / 28, 48 / 28], ['translate', -100, -100]]);
+    assert.deepEqual([t.x, t.y, t.sx, t.sy], [12, 8, 1, 1]);
 });
 
 test('a built-in collection icon is a bitmap at the pixels the region is drawn with', () => {
@@ -194,7 +203,9 @@ test('a custom collection icon is fit whole and centered at the drawn pixels', (
     assert.deepEqual(image.drawn.map(d => d.slice(1)), [[13, 0, 26, 52]]);
 });
 
-test('a custom encounter icon is drawn from its clip with one scale, centered, without writing settings', () => {
+// Paints a custom encounter icon saved in a 28 unit clip on the back of a
+// face whose own clip is ownClip; returns the graphics operations.
+function paintCustom(ownClip) {
     const ops = [];
     const g = {
         getTransform: () => 'saved',
@@ -211,18 +222,28 @@ test('a custom encounter icon is drawn from its clip with one scale, centered, w
         },
     };
     const portrait = { getBaseKey: () => 'AHLCG-TestFace-Encounter', paint: () => ops.push(['paint']) };
+    const face = {
+        collectorRegion: () => { throw new Error('icon region read for a custom icon'); },
+        encounterClip: (diy, i) => (diy === card && i === 1 ? ownClip : undefined),
+    };
     collectorInfo([]).paintEncounterIcon(
-        g, card, { getRenderTarget: () => 'target' },
-        { collectorRegion: () => ({ x: 10, y: 20, width: 30, height: 20 }) },
-        { encounter: portrait }
+        g, card, { getRenderTarget: () => 'target', getSheetIndex: () => 1 }, face, { encounter: portrait }
     );
-    assert.deepEqual(ops, [
-        ['translate', 15, 20],
-        ['scale', 20 / 28, 20 / 28],
+    return ops;
+}
+
+test('a custom encounter icon is drawn from its clip to the painted side\'s own clip, without writing settings', () => {
+    assert.deepEqual(paintCustom({ x: 10, y: 20, width: 24, height: 24 }), [
+        ['translate', 10, 20],
+        ['scale', 24 / 28, 24 / 28],
         ['translate', -100, -100],
         ['paint'],
         ['set', 'saved'],
     ]);
+});
+
+test('a face without its own encounter clip draws the icon in the portrait\'s clip', () => {
+    assert.deepEqual(paintCustom(null).slice(0, 3), [['translate', 100, 100], ['scale', 1, 1], ['translate', -100, -100]]);
 });
 
 // --- set icon portraits fit whole ------------------------------------------

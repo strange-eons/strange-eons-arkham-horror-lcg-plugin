@@ -512,3 +512,54 @@ test('encounterKey is the face\'s on either side; a key back has its own', () =>
     assert.equal(new KeyFace().encounterKey(0), 'AHLCG-KeyFace-Encounter');
     assert.equal(new KeyFace().encounterKey(1), 'AHLCG-KeyFace-Back-Encounter');
 });
+
+test('encounterClip is the side\'s encounter key\'s clip, or null', () => {
+    const diy = {
+        settings: {
+            get: key => (key === 'AHLCG-TestFace-Encounter-portrait-clip-region' ? '1,2,3,3' : null),
+            getRegion2D: key => ({ key }),
+        },
+    };
+    assert.deepEqual(plain(new TestFace().encounterClip(diy, 1)), { key: 'AHLCG-TestFace-Encounter-portrait-clip-region' });
+    assert.equal(new TestFace().encounterClip({ settings: { get: () => null } }, 0), null);
+});
+
+test('a reversed act mirrors its encounter clip; one without a clip has none', () => {
+    const ActAgenda = load('faces/ActAgenda.js', {
+        'faces/FaceUtils': {}, 'faces/PlayerCard': {}, 'se/common': {}, 'se/imageutils': {}, 'se/markup': {},
+        'se/java': { type: () => function () {} },
+    });
+    const ActFace = load('faces/ActFace.js', {
+        'faces/ActAgenda': ActAgenda, 'faces/CardFace': CardFace, 'faces/FaceUtils': {}, 'faces/LocationParts': {},
+        'faces/PortraitArt': {}, 'se/strings': {}, 'se/ui': {},
+    });
+    const diy = clip => ({
+        settings: { get: () => clip, getRegion2D: () => ({ x: 124, y: 29, width: 31, height: 31 }) },
+    });
+    const act = new ActFace();
+    assert.deepEqual(plain(act.encounterClip(diy('x'), 0)), { x: 124, y: 29, width: 31, height: 31 });
+    act.reversed = true;
+    assert.deepEqual(plain(act.encounterClip(diy('x'), 0)), { x: 370, y: 29, width: 31, height: 31 });
+    assert.equal(act.encounterClip(diy(null), 0), null);
+});
+
+test('a story weakness or weakness that moves the disc has its own encounter clip; others use the face\'s', () => {
+    function WeakFace() { CardFace.call(this); }
+    WeakFace.prototype = Object.create(CardFace.prototype);
+    WeakFace.prototype.template = 'AHLCG-WeakFace';
+    const values = {
+        'AHLCG-WeakFace-StoryWeakness-Encounter-portrait-clip-region': 'story',
+        'AHLCG-WeakFace-Weakness-Encounter-portrait-clip-region': 'weakness',
+        'AHLCG-WeakFace-Encounter-portrait-clip-region': 'face',
+    };
+    const diy = { settings: { get: key => values[key] ?? null, getRegion2D: key => values[key] } };
+    const face = new WeakFace();
+    face.subtype = 'None';
+    assert.equal(face.encounterClip(diy, 0), 'face');
+    face.subtype = 'StoryWeakness';
+    face.keyVariant = 'StoryWeakness';
+    assert.equal(face.encounterClip(diy, 0), 'story');
+    delete values['AHLCG-WeakFace-StoryWeakness-Encounter-portrait-clip-region'];
+    assert.equal(face.encounterClip(diy, 0), 'weakness');
+    assert.equal(face.key(diy.settings, 'Encounter-portrait-clip-region'), 'AHLCG-WeakFace-Weakness-Encounter-portrait-clip-region');
+});

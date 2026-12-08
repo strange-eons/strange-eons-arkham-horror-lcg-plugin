@@ -16,7 +16,7 @@ AHLCG-SkillFace-Copyright-alignment = center, middle
 AHLCG-SkillFace-Copyright-region = 137,512,101,10
 AHLCG-SkillFace-Copyright-style = FAMILY: {Eons.namedObjects.AHLCGObject.collectionFamily}; SIZE: {Eons.namedObjects.AHLCGObject.collectionSize}; WEIGHT: {Eons.namedObjects.AHLCGObject.collectionWeight}; WIDTH: {Eons.namedObjects.AHLCGObject.collectionWidth}; TRACKING: {Eons.namedObjects.AHLCGObject.collectionTracking}; FOREGROUND: #FFFFFF
 AHLCG-SkillFace-Encounter-overlay-region = 306,-2,64,64
-AHLCG-SkillFace-Encounter-portrait-clip-region = 326,15,25,25
+AHLCG-SkillFace-Encounter-portrait-clip-region = 321.5,11.25,33,33
 AHLCG-SkillFace-Encounter-portrait-pany = 0
 AHLCG-SkillFace-Encounter-portrait-rotation = 0
 AHLCG-SkillFace-Encounter-portrait-template = ArkhamHorrorLCG/images/empty1x1.png
@@ -73,5 +73,6 @@ AHLCG-SkillFace-alignment = center, middle
 AHLCG-SkillFace-style = FAMILY: {Eons.namedObjects.AHLCGObject.skillFamily}; SIZE: 11.5; WEIGHT: WEIGHT_MEDIUM; WIDTH: WIDTH_REGULAR; FOREGROUND: #000000
 AHLCG-SkillFace-template = ArkhamHorrorLCG/templates/AHLCG-Skill-N.jp2
 # a story weakness skill shows its encounter icon in place of the level
+AHLCG-SkillFace-StoryWeakness-Encounter-portrait-clip-region = 22.75,14,31.25,31.25
 AHLCG-SkillFace-StoryWeakness-EncounterIcon-region = 26.75,18,22.75,22.75
 AHLCG-SkillFace-StoryWeakness-ReturnEncounterIcon-region = 20.5,11.5,35.5,35.5

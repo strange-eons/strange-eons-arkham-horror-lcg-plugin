@@ -59,7 +59,7 @@ AHLCG-EnemyFace-Copyright-alignment = center, middle
 AHLCG-EnemyFace-CollectionIcon-region = 320,510,13,13
 AHLCG-EnemyFace-CollectionNumber-region = 318,512,37,10
 AHLCG-EnemyFace-CollectionNumber-style = FAMILY: {Eons.namedObjects.AHLCGObject.collectionFamily}; SIZE: {Eons.namedObjects.AHLCGObject.collectionSize}; WEIGHT: {Eons.namedObjects.AHLCGObject.collectionWeight}; WIDTH: {Eons.namedObjects.AHLCGObject.collectionWidth}; TRACKING: {Eons.namedObjects.AHLCGObject.collectionTracking}; FOREGROUND: #FFFFFF
-AHLCG-EnemyFace-Encounter-portrait-clip-region = 176,275,22,22
+AHLCG-EnemyFace-Encounter-portrait-clip-region = 172.75,272,29,29
 AHLCG-EnemyFace-Encounter-portrait-pany = 0
 AHLCG-EnemyFace-Encounter-portrait-rotation = 0
 AHLCG-EnemyFace-Encounter-portrait-template = ArkhamHorrorLCG/images/empty1x1.png
@@ -74,6 +74,7 @@ AHLCG-EnemyFace-Subtype-alignment = center, middle
 # weakness enemy
 AHLCG-EnemyFace-Weakness-BasicWeaknessEnemy-region = 155,264,64,40
 AHLCG-EnemyFace-Weakness-BasicWeaknessIcon-region = 173,274,28,28
+AHLCG-EnemyFace-Weakness-Encounter-portrait-clip-region = 172,274,29,29
 AHLCG-EnemyFace-Weakness-EncounterIcon-region = 175.75,277.5,21.25,21.25
 AHLCG-EnemyFace-Weakness-Label-region = 158,305,58,15
 AHLCG-EnemyFace-Weakness-PersonalWeaknessEnemy-region = 155,264,64,40
