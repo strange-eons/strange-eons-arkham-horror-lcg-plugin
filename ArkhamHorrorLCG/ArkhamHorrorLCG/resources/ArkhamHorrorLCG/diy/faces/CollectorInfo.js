@@ -23,7 +23,6 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
     const RenderingHints = Java.type('java.awt.RenderingHints');
     const StrangeImage = Java.type('resources.StrangeImage');
     const Sides = ['Front', 'Back'];
-    const ENCOUNTER_CLIP_KEY = 'AHLCG-Face-Encounter-portrait-clip-region';
 
     // a built-in set icon: a vector image trimmed to its artwork
     function setIcon(name) {
@@ -221,11 +220,12 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
     }
 
     // The custom icon portrait, placed in its clip region, drawn scaled from
-    // the clip to fit region, centered, keeping its proportions. Settings
-    // can't change while a sheet paints; the handler keeps the clip in step
-    // with the faces.
+    // the clip to fit region, centered, keeping its proportions. The clip is
+    // that of the face the portrait's key names.
     function paintCustomEncounterIcon(g, diy, sheet, portrait, region) {
-        var clip = diy.settings.getRegion(ENCOUNTER_CLIP_KEY);
+        var clip = diy.settings.getRegion(
+            portrait.getBaseKey() + '-portrait-clip-region'
+        );
         var box = fitBox(clip, region.x, region.y, region.width, region.height);
         var saved = g.getTransform();
         try {

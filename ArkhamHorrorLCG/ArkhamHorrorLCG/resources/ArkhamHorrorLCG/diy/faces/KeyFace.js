@@ -28,6 +28,10 @@ define(['faces/CardFace', 'faces/FaceUtils'], function (CardFace, FaceUtils) {
         return CardFace.prototype.key.call(this, settings, name);
     };
 
+    KeyFace.prototype.encounterKey = function (faceIndex) {
+        return this.template + (faceIndex === 0 ? '-' : '-Back-') + 'Encounter';
+    };
+
     // the plug-in's key outline, which it doesn't cache
     KeyFace.prototype.bodyShape = function (region) {
         return FaceUtils.polygonShape(

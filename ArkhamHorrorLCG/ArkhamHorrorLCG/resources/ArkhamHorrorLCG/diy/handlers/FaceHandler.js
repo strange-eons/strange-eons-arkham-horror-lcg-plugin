@@ -54,8 +54,10 @@ define([
     const DefaultPortrait = Java.type(
         'ca.cgjennings.apps.arkham.component.DefaultPortrait'
     );
-    const Region = Java.type('resources.Settings$Region');
-    const ENCOUNTER_CLIP_KEY = 'AHLCG-Face-Encounter-portrait-clip-region';
+    // where cards once kept their encounter portrait's clip
+    const CARD_CLIP_KEY = 'AHLCG-Face-Encounter-portrait-clip-region';
+    // the encounter portrait every face once shared
+    const SHARED_KEY = 'AHLCG-Face-Encounter';
     // cards saved before this placed set icons to cover their clip
     const SET_ICONS_FIT_SINCE = 32;
     const FACE_FRONT = 0;
@@ -183,35 +185,44 @@ define([
         return index < 0 ? null : this.portraits[index];
     };
 
-    // The region a custom encounter icon's scale is set against: the front's
-    // icon region, or the back's when the front has none, enclosed in whole
-    // pixels as portrait clips are. Faces draw the icon scaled from it to
-    // their own region.
-    FaceHandler.prototype.encounterReference = function (diy) {
-        for (var i = FACE_FRONT; i <= FACE_BACK; i++) {
-            let face = this.faces[i];
-            if (
-                face != null &&
-                diy.settings.get(
-                    face.key(diy.settings, 'EncounterIcon-region')
-                ) != null
-            )
-                return new Region(
-                    face.collectorRegion(diy, 'EncounterIcon', true).getBounds()
-                );
-        }
-        return null;
+    // The custom encounter icon portrait's key: the front's when it draws the
+    // encounter set, else the back's. Faces draw the icon scaled from the
+    // key's clip to their own region.
+    FaceHandler.prototype.encounterKey = function () {
+        var faceIndex = this.usesKind(FACE_FRONT, 'Encounter')
+            ? FACE_FRONT
+            : FACE_BACK;
+        return this.faces[faceIndex].encounterKey(faceIndex);
     };
 
-    // Sets the encounter portrait's clip to the reference region and refits
-    // the icon to it. Settings can't change while a sheet paints.
-    FaceHandler.prototype.updateEncounterClip = function (diy, portrait) {
-        var reference = this.encounterReference(diy);
-        if (reference == null) return;
-        var clip = diy.settings.getRegion(ENCOUNTER_CLIP_KEY);
-        if (!reference.equals(clip))
-            diy.settings.setRegion(ENCOUNTER_CLIP_KEY, reference);
-        refitEncounter(portrait, clip, reference, false);
+    // the base key of the portrait of a kind of set
+    FaceHandler.prototype.kindKey = function (kind) {
+        return kind === 'Encounter'
+            ? this.encounterKey()
+            : 'AHLCG-Face-' + kind;
+    };
+
+    function clipOf(diy, key) {
+        return diy.settings.getRegion(key + '-portrait-clip-region');
+    }
+
+    // The encounter portrait under the faces' key, refit from the clip of
+    // the key it had.
+    FaceHandler.prototype.rekeyEncounter = function (diy, portrait) {
+        var from = clipOf(diy, String(portrait.getBaseKey()));
+        var moved = this.adoptPortrait('Encounter', portrait);
+        if (moved !== portrait) this.placeEncounter(diy, moved, from);
+        return moved;
+    };
+
+    // The encounter portrait, placed in the from clip, refit to its own.
+    FaceHandler.prototype.placeEncounter = function (diy, portrait, from) {
+        refitEncounter(
+            portrait,
+            from,
+            clipOf(diy, String(portrait.getBaseKey())),
+            false
+        );
     };
 
     function near(a, b) {
@@ -257,7 +268,7 @@ define([
     }
 
     FaceHandler.prototype.createPortrait = function (diy, kind) {
-        var portrait = new DefaultPortrait(diy, 'AHLCG-Face-' + kind, true);
+        var portrait = new DefaultPortrait(diy, this.kindKey(kind), true);
         portrait.facesToUpdate = [FACE_FRONT, FACE_BACK];
         portrait.backgroundFilled = false;
         fitWhole(portrait);
@@ -275,14 +286,17 @@ define([
                 this.usesKind(FACE_BACK, kind)
             );
         }, this);
+        // an encounter portrait follows a change of face to its key
         var portraits = kinds.map(function (kind) {
-            return this.findPortrait(kind) || this.createPortrait(diy, kind);
+            var portrait = this.findPortrait(kind);
+            if (portrait == null) return this.createPortrait(diy, kind);
+            return kind === 'Encounter'
+                ? this.rekeyEncounter(diy, portrait)
+                : portrait;
         }, this);
 
         this.portraitKinds = kinds;
         this.portraits = portraits;
-        var encounter = kinds.indexOf('Encounter');
-        if (encounter >= 0) this.updateEncounterClip(diy, portraits[encounter]);
         kinds.forEach(function (kind, i) {
             Collector.setDefaults(diy, kind, portraits[i]);
         });
@@ -850,10 +864,10 @@ define([
         this.setDefaults(diy);
     };
 
-    // A portrait saved by a legacy handler, under its own key, moved to the
-    // face key; its image, pan and scale are kept.
+    // A portrait saved under another key, such as a legacy handler's, moved
+    // to the faces' key; its image, pan and scale are kept.
     FaceHandler.prototype.adoptPortrait = function (kind, portrait) {
-        var key = 'AHLCG-Face-' + kind;
+        var key = this.kindKey(kind);
         if (String(portrait.getBaseKey()) === key) return fitWhole(portrait);
 
         var adopted = new DefaultPortrait(key, portrait);
@@ -883,20 +897,24 @@ define([
     };
 
     // Reads the portraits listed by legacyPortraits into the faces' art and
-    // sets; those the faces don't use are dropped.
+    // sets; those the faces don't use are dropped. Returns the saved key of
+    // the encounter portrait read, or null.
     FaceHandler.prototype.readLegacyPortraits = function (diy, ois, list) {
+        var saved = null;
         for (let i = 0; i < list.length; i++) {
             let portrait;
             try {
                 portrait = ois.readObject();
             } catch (ex) {
-                return;
+                return saved;
             }
             let entry = list[i];
             if (entry == null) continue;
             if (typeof entry === 'string') {
                 let k = this.portraitKinds.indexOf(entry);
                 if (k < 0) continue;
+                if (entry === 'Encounter')
+                    saved = String(portrait.getBaseKey());
                 this.portraits[k] = this.adoptPortrait(entry, portrait);
                 Collector.update(diy, entry, this.portraits[k]);
                 continue;
@@ -908,11 +926,14 @@ define([
                 this.art[entry[0]][j]
             );
         }
+        return saved;
     };
 
     // Reads the faces' art, then their sets, each kept as created if the
-    // save ends first.
+    // save ends first. Returns the saved key of the encounter portrait read,
+    // or null.
     FaceHandler.prototype.readPortraits = function (diy, ois) {
+        var saved = null;
         this.art.forEach(function (portraits) {
             for (let j = 0; j < portraits.length; j++) {
                 try {
@@ -927,14 +948,26 @@ define([
         }, this);
         this.portraitKinds.forEach(function (kind, i) {
             // a save from before the faces used this set has no portrait
+            let portrait;
             try {
-                this.portraits[i] = this.adoptPortrait(kind, ois.readObject());
+                portrait = ois.readObject();
             } catch (ex) {
                 return;
             }
+            if (kind === 'Encounter') saved = String(portrait.getBaseKey());
+            this.portraits[i] = this.adoptPortrait(kind, portrait);
             Collector.update(diy, kind, this.portraits[i]);
         }, this);
+        return saved;
     };
+
+    // The clip a saved encounter icon was placed in: the one the card kept,
+    // else that of a legacy key it was saved under; null when it is the
+    // faces' own.
+    function savedClip(diy, key, kept) {
+        if (kept != null) return kept;
+        return key == null || key === SHARED_KEY ? null : clipOf(diy, key);
+    }
 
     FaceHandler.prototype.onRead = function (diy, ois) {
         diy.faceStyle = diyLibrary.FaceStyle.TWO_FACES;
@@ -948,19 +981,25 @@ define([
             this.setFaceTemplates(diy);
         }
 
-        // the clip the saved encounter icon was placed in
-        var clip = diy.settings.getRegion(ENCOUNTER_CLIP_KEY);
+        // the clip a card saved before each face had its own encounter
+        // portrait keeps
+        var kept = diy.settings.getRegion(CARD_CLIP_KEY);
+        diy.settings.reset(CARD_CLIP_KEY);
         this.updateCollector(diy);
         var legacy =
             diy.version < this.version ? this.legacyPortraits(diy) : null;
-        if (legacy != null) this.readLegacyPortraits(diy, ois, legacy);
-        else this.readPortraits(diy, ois);
-        refitEncounter(
-            this.findPortrait('Encounter'),
-            clip,
-            diy.settings.getRegion(ENCOUNTER_CLIP_KEY),
-            diy.version < SET_ICONS_FIT_SINCE
-        );
+        var saved =
+            legacy != null
+                ? this.readLegacyPortraits(diy, ois, legacy)
+                : this.readPortraits(diy, ois);
+        var encounter = this.findPortrait('Encounter');
+        if (encounter != null)
+            refitEncounter(
+                encounter,
+                savedClip(diy, saved, kept),
+                clipOf(diy, String(encounter.getBaseKey())),
+                diy.version < SET_ICONS_FIT_SINCE
+            );
         if (diy.version < this.version && this.config.upgradeArt)
             this.config.upgradeArt(diy, this.art);
 

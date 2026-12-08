@@ -39,6 +39,7 @@ function settings(values) {
         values,
         get: (key, value) => values[key] ?? value ?? null,
         getOverride: key => values[key] ?? null,
+        getRegion: key => values[key] ?? null,
         set: (key, value) => { values[key] = String(value); },
         reset: key => { delete values[key]; },
     };
@@ -93,6 +94,12 @@ LocationLike.prototype.getTitle = function (diy, faceIndex) {
     var title = Face.prototype.getTitle.call(this, diy, faceIndex);
     return title.length > 0 ? title : String(diy.name);
 };
+
+// a face that draws only the encounter set
+function EncounterLike() { Face.call(this); }
+EncounterLike.prototype = Object.create(Face.prototype);
+EncounterLike.prototype.template = 'AHLCG-EncounterLike';
+EncounterLike.prototype.usesEncounter = true;
 
 // an art-less face with no collector line
 function PlainFace() { Face.call(this); }
@@ -151,6 +158,7 @@ const Choices = [
     { id: 'test', face: TestFace },
     { id: 'titled', face: TitledFace },
     { id: 'location', face: LocationLike },
+    { id: 'encounter', face: EncounterLike },
 ];
 const FaceComposer = load('handlers/FaceComposer.js', { 'handlers/FlexibleFaces': { choices: Choices }, 'se/java': Java });
 
@@ -197,7 +205,12 @@ function handler(target, faces) {
                 if (!diy.portraits.some(p => p.key === key)) diy.portraits.push(portrait(key, null));
             }));
         },
-        findPortrait(kind) { return target.portraits.find(p => p.key === 'AHLCG-Face-' + kind) || null; },
+        placed: [],
+        findPortrait(kind) {
+            const key = kind === 'Encounter' ? this.faces[0].encounterKey(0) : 'AHLCG-Face-' + kind;
+            return target.portraits.find(p => p.key === key) || null;
+        },
+        placeEncounter(diy, portrait, from) { this.placed.push([portrait.key, from]); },
     };
 }
 
@@ -416,6 +429,24 @@ test('the collector line comes with a face when the other face draws none', () =
     assert.equal(target.portraits[0].source, 'readable.png');
 });
 
+test('an encounter icon comes with a face from the clip of the face it was placed in', () => {
+    const source = card('Hall', {});
+    const clip = { x: 1, y: 2, width: 3, height: 3 };
+    const target = card('Hall', { FrontFace: 'encounter', BackFace: 'playerBack', Encounter: 'Mine' },
+        [portrait('AHLCG-EncounterLike-Encounter', 'mine.png')]);
+    const other = card('Vault', {
+        FrontFace: 'encounter', BackFace: 'encounter', Encounter: 'Theirs',
+        'AHLCG-OtherLike-Encounter-portrait-clip-region': clip,
+    }, [portrait('AHLCG-Face-Collection', 'core.png'), portrait('AHLCG-OtherLike-Encounter', 'readable.png')]);
+    const h = handler(target, [new EncounterLike(), new PlainFace()]);
+
+    FaceComposer.compose(h, target, session(source, target, [[other, 0], [source, 1]]));
+
+    assert.equal(target.settings.values.Encounter, 'Theirs');
+    assert.equal(target.portraits[0].source, 'readable.png');
+    assert.deepEqual(h.placed, [['AHLCG-EncounterLike-Encounter', clip]]);
+});
+
 test('inheritedSettings writes out what a back shows from the front', () => {
     const key = { name: 'Key of Ys', settings: settings({ Unique: '1', Subtitle: 'Sub', TitleBack: '', SubtitleBack: '' }) };
     assert.deepEqual(plain(new TitledFace().inheritedSettings(key, 1)), { TitleBack: 'Key of Ys', UniqueBack: '1', SubtitleBack: 'Sub' });
@@ -472,4 +503,12 @@ test('a location back that copies a front with nothing to copy keeps its icon ci
     assert.equal(face.copiedValue('LocationIconBack', 'Circle'), 'Circle');
     assert.equal(face.copiedValue('Connection1IconBack', 'Copy front'), 'None');
     assert.equal(face.copiedValue('Connection1IconBack', 'Square'), 'Square');
+});
+
+test('encounterKey is the face\'s on either side; a key back has its own', () => {
+    const KeyFace = load('faces/KeyFace.js', { 'faces/CardFace': CardFace, 'faces/FaceUtils': {} });
+    assert.equal(new TestFace().encounterKey(0), 'AHLCG-TestFace-Encounter');
+    assert.equal(new TestFace().encounterKey(1), 'AHLCG-TestFace-Encounter');
+    assert.equal(new KeyFace().encounterKey(0), 'AHLCG-KeyFace-Encounter');
+    assert.equal(new KeyFace().encounterKey(1), 'AHLCG-KeyFace-Back-Encounter');
 });

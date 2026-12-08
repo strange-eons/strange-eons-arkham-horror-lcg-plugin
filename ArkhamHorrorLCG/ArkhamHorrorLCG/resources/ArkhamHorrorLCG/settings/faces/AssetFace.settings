@@ -118,5 +118,9 @@ AHLCG-AssetFace-WS-template = ArkhamHorrorLCG/templates/AHLCG-Asset-WS.jp2
 AHLCG-AssetFace-Encounter-overlay-region = 316,1,55,55
 # the weakness circle has less padding; its ring matches the story circle's
 AHLCG-AssetFace-StoryWeakness-overlay-region = 321.25,6,45,45
+AHLCG-AssetFace-Encounter-portrait-clip-region = 333,16,20,20
+AHLCG-AssetFace-Encounter-portrait-pany = 0
+AHLCG-AssetFace-Encounter-portrait-rotation = 0
+AHLCG-AssetFace-Encounter-portrait-template = ArkhamHorrorLCG/images/empty1x1.png
 AHLCG-AssetFace-EncounterIcon-region = 333.25,16.25,19.75,19.75
 AHLCG-AssetFace-ReturnEncounterIcon-region = 327,10,32,32

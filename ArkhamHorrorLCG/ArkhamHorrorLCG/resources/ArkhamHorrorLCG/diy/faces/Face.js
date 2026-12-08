@@ -78,6 +78,12 @@ define([
         return this.template + '-' + this.suffix(faceIndex) + name;
     };
 
+    // key of the custom encounter icon portrait placed by the side, whose
+    // <key>-portrait-clip-region encloses its EncounterIcon region
+    Face.prototype.encounterKey = function (faceIndex) {
+        return this.template + '-Encounter';
+    };
+
     // with keep, only sets keys the component lacks
     Face.prototype.setDefaults = function (diy, faceIndex, keep) {};
 

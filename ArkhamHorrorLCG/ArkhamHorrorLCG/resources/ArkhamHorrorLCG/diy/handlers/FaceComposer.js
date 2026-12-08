@@ -65,17 +65,34 @@ define(['handlers/FlexibleFaces', 'se/java'], function (FlexibleFaces, Java) {
         else to.settings.reset(toKey);
     }
 
-    // the portrait of a component with the base key, or null
-    function findPortrait(component, key) {
+    // the portrait of a component whose base key matches, or null
+    function matchPortrait(component, matches) {
         for (let i = 0; i < component.getPortraitCount(); i++) {
             let portrait = component.getPortrait(i);
             if (
                 typeof portrait.getBaseKey === 'function' &&
-                String(portrait.getBaseKey()) === key
+                matches(String(portrait.getBaseKey()))
             )
                 return portrait;
         }
         return null;
+    }
+
+    // the portrait of a component with the base key, or null
+    function findPortrait(component, key) {
+        return matchPortrait(component, function (base) {
+            return base === key;
+        });
+    }
+
+    // the portrait of a kind of set: the shared collection key, or the
+    // encounter key of any face
+    function findSetPortrait(component, kind) {
+        return matchPortrait(component, function (base) {
+            return kind === 'Encounter'
+                ? /-Encounter$/.test(base)
+                : base === 'AHLCG-Face-' + kind;
+        });
     }
 
     // as ConversionSession.copyPortrait, between any two components
@@ -278,9 +295,19 @@ define(['handlers/FlexibleFaces', 'se/java'], function (FlexibleFaces, Java) {
         Kinds.forEach(function (kind) {
             var from = collectors[kind];
             if (from == null) return;
-            var source = findPortrait(from, 'AHLCG-Face-' + kind);
+            var source = findSetPortrait(from, kind);
             var target = handler.findPortrait(kind);
-            if (source != null && target != null) copyPortrait(source, target);
+            if (source == null || target == null) return;
+            copyPortrait(source, target);
+            // placed in the source face's clip
+            if (kind === 'Encounter')
+                handler.placeEncounter(
+                    diy,
+                    target,
+                    from.settings.getRegion(
+                        source.getBaseKey() + '-portrait-clip-region'
+                    )
+                );
         });
         done(session);
     }

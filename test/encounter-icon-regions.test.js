@@ -44,3 +44,36 @@ for (const [prefix, { icon, ret }] of Object.entries(regions())) {
         if (!filled && !NO_DISC.test(prefix)) assert.ok(WORST_REACH * size <= rw / 2 - 1.5, `${size} in a ${rw} disc`);
     });
 }
+
+// every face setting, as key = value
+function faceSettings() {
+    const found = {};
+    for (const file of fs.readdirSync(dir)) {
+        for (const line of fs.readFileSync(path.join(dir, file), 'utf8').split('\n')) {
+            const m = /^([\w-]+) = (.*)$/.exec(line);
+            if (m != null) found[m[1]] = m[2];
+        }
+    }
+    return found;
+}
+
+// A face's encounter portrait (Face.encounterKey) clips to its EncounterIcon
+// region in whole pixels; subtype variants share the face's.
+for (const [prefix, { icon }] of Object.entries(regions())) {
+    if (icon == null || !/^AHLCG-\w+Face-(Back-)?$/.test(prefix)) continue;
+    test(`${prefix}Encounter portrait clips to its EncounterIcon region`, () => {
+        const values = faceSettings();
+        const key = prefix + 'Encounter-portrait-';
+        const [x, y, w, h] = icon;
+        const bounds = [Math.floor(x), Math.floor(y), Math.ceil(x + w) - Math.floor(x), Math.ceil(y + h) - Math.floor(y)];
+        assert.equal(values[key + 'clip-region'], bounds.join(','));
+        assert.equal(values[key + 'template'], 'ArkhamHorrorLCG/images/empty1x1.png');
+        assert.equal(values[key + 'pany'], '0');
+        assert.equal(values[key + 'rotation'], '0');
+    });
+}
+
+test('no encounter portrait settings are shared by every face', () => {
+    const shared = Object.keys(faceSettings()).filter(key => key.startsWith('AHLCG-Face-Encounter-portrait-'));
+    assert.deepEqual(shared, []);
+});

@@ -206,11 +206,11 @@ test('a custom encounter icon is drawn from its clip with one scale, centered, w
     const card = {
         settings: {
             get: (key, fallback) => ({ Encounter: 'CustomEncounterSet', EncounterType: '-1' })[key] ?? fallback,
-            getRegion: key => (key === 'AHLCG-Face-Encounter-portrait-clip-region' ? clip : null),
+            getRegion: key => (key === 'AHLCG-TestFace-Encounter-portrait-clip-region' ? clip : null),
             setRegion() { throw new Error('settings written while painting'); },
         },
     };
-    const portrait = { paint: () => ops.push(['paint']) };
+    const portrait = { getBaseKey: () => 'AHLCG-TestFace-Encounter', paint: () => ops.push(['paint']) };
     collectorInfo([]).paintEncounterIcon(
         g, card, { getRenderTarget: () => 'target' },
         { collectorRegion: () => ({ x: 10, y: 20, width: 30, height: 20 }) },
@@ -240,7 +240,7 @@ function recordingPortrait(key, minimum = false) {
     return p;
 }
 
-function faceHandler(extra = {}) {
+function faceHandler(extra = {}, modules = {}) {
     function DefaultPortrait(a, b) {
         const key = typeof a === 'string' ? a : b;
         return recordingPortrait(key, typeof a === 'string' ? b.minimum : false);
@@ -251,24 +251,49 @@ function faceHandler(extra = {}) {
         'handlers/TemplateReplacement': {}, 'faces/FaceUtils': {}, 'se/diy': {}, 'se/imageutils': {},
         'se/strings': {}, 'se/ui': {}, 'ui/Bindings': {}, 'require': () => ({}),
         'se/java': { type: name => types[name] || function () {} },
+        ...modules,
     });
 }
 
+// a face that draws the encounter set, or not, under template
+function encounterFace(template, usesEncounter = true) {
+    return { usesEncounter, encounterKey: i => template + (i === 0 ? '' : '-Back') + '-Encounter' };
+}
+
+function handlerOf(FaceHandler, front, back) {
+    const handler = Object.create(FaceHandler.prototype);
+    handler.faces = [front, back];
+    return handler;
+}
+
+test('the encounter portrait key is the front face\'s, or the back\'s when the front draws no encounter set', () => {
+    const FaceHandler = faceHandler();
+    const both = handlerOf(FaceHandler, encounterFace('Front'), encounterFace('Back'));
+    assert.equal(both.encounterKey(), 'Front-Encounter');
+    assert.equal(both.kindKey('Encounter'), 'Front-Encounter');
+    assert.equal(both.kindKey('Collection'), 'AHLCG-Face-Collection');
+    const back = handlerOf(FaceHandler, encounterFace('Front', false), encounterFace('Back'));
+    assert.equal(back.encounterKey(), 'Back-Back-Encounter');
+});
+
 test('a new set icon portrait fits its icon whole before its default is set', () => {
-    const portrait = faceHandler().prototype.createPortrait({}, 'Encounter');
+    const FaceHandler = faceHandler();
+    const portrait = handlerOf(FaceHandler, encounterFace('Front'), null).createPortrait({}, 'Encounter');
+    assert.equal(portrait.key, 'Front-Encounter');
     assert.equal(portrait.installedMinimum, true);
 });
 
-test('a set icon portrait read from a save fits its icon whole', () => {
-    const FaceHandler = faceHandler();
-    const own = recordingPortrait('AHLCG-Face-Encounter');
-    assert.equal(FaceHandler.prototype.adoptPortrait('Encounter', own), own);
+test('a set icon portrait read from a save fits its icon whole, under the face key', () => {
+    const handler = handlerOf(faceHandler(), encounterFace('Front'), null);
+    const own = recordingPortrait('Front-Encounter');
+    assert.equal(handler.adoptPortrait('Encounter', own), own);
     assert.equal(own.minimum, true);
 
-    const legacy = recordingPortrait('AHLCG-Act-Encounter');
-    const adopted = FaceHandler.prototype.adoptPortrait('Encounter', legacy);
-    assert.equal(adopted.key, 'AHLCG-Face-Encounter');
-    assert.equal(adopted.minimum, true);
+    for (const key of ['AHLCG-Act-Encounter', 'AHLCG-Face-Encounter']) {
+        const adopted = handler.adoptPortrait('Encounter', recordingPortrait(key));
+        assert.equal(adopted.key, 'Front-Encounter');
+        assert.equal(adopted.minimum, true);
+    }
 });
 
 test('a portrait that already fits whole is left unmodified', () => {
@@ -312,9 +337,11 @@ function region(x, y, width, height) {
     return { x, y, width, height, equals: o => o != null && o.x === x && o.y === y && o.width === width && o.height === height };
 }
 
-function placed(scale, panX = 0, panY = 0, size = [100, 200], source = 'icon.svg') {
+function placed(scale, panX = 0, panY = 0, size = [100, 200], source = 'icon.svg', key = 'Front-Encounter') {
     const p = {
-        scale, panX, panY, sets: [],
+        key, scale, panX, panY, sets: [], minimum: true,
+        getBaseKey: () => p.key,
+        getScaleUsesMinimum: () => p.minimum,
         getSource: () => source,
         getImage: () => ({ getWidth: () => size[0], getHeight: () => size[1] }),
         getScale: () => p.scale,
@@ -380,37 +407,182 @@ test('an icon already in place, or with no image, is left unmodified', () => {
     assert.deepEqual([fit.sets, manual.sets, empty.sets], [[], [], []]);
 });
 
-test('the encounter clip follows the reference region outside painting', () => {
-    const FaceHandler = faceHandler();
-    const values = { 'AHLCG-Face-Encounter-portrait-clip-region': OLD };
-    const settings = {
-        getRegion: key => values[key] ?? null,
-        setRegion(key, value) { values[key] = value; },
-    };
-    const handler = Object.create(FaceHandler.prototype);
-    handler.encounterReference = () => NEW;
-    const p = placed(34 / 200);
-    handler.updateEncounterClip({ settings }, p);
-    assert.equal(values['AHLCG-Face-Encounter-portrait-clip-region'], NEW);
-    assert.equal(p.scale, 28 / 200);
+// a FaceHandler whose adopted portraits keep the original's placement
+function movingHandler() {
+    function DefaultPortrait(key, original) {
+        const p = placed(original.scale, original.panX, original.panY, [100, 200], 'icon.svg', key);
+        p.minimum = original.minimum;
+        return p;
+    }
+    return faceHandler({ 'ca.cgjennings.apps.arkham.component.DefaultPortrait': DefaultPortrait });
+}
 
-    settings.setRegion = () => { throw new Error('unchanged clip rewritten'); };
-    handler.updateEncounterClip({ settings }, p);
-    handler.encounterReference = () => null;
-    handler.updateEncounterClip({ settings }, p);
+function clipSettings(values) {
+    return {
+        values,
+        getRegion: key => values[key] ?? null,
+        reset(key) { delete values[key]; },
+    };
+}
+
+test('an encounter portrait follows a change of face to its key, refit from the old face clip', () => {
+    const handler = handlerOf(movingHandler(), encounterFace('Front'), null);
+    const settings = clipSettings({
+        'Old-Encounter-portrait-clip-region': OLD,
+        'Front-Encounter-portrait-clip-region': NEW,
+    });
+    const fit = handler.rekeyEncounter({ settings }, placed(34 / 200, 0, 0, [100, 200], 'icon.svg', 'Old-Encounter'));
+    assert.equal(fit.key, 'Front-Encounter');
+    assert.equal(fit.scale, 28 / 200);
+
+    const hand = handler.rekeyEncounter({ settings }, placed(0.5, 6, -3, [100, 200], 'icon.svg', 'Old-Encounter'));
+    assert.deepEqual([hand.scale, hand.panX, hand.panY], [0.5 * 28 / 34, 6 * 28 / 34, -3 * 28 / 34]);
 });
 
-test('the reference region is the first face icon region, in whole pixels', () => {
-    function Region(bounds) { this.bounds = bounds; }
-    const FaceHandler = faceHandler({ 'resources.Settings$Region': Region });
-    const handler = Object.create(FaceHandler.prototype);
-    const iconFace = name => ({
-        key: (_, key) => name + '-' + key,
-        collectorRegion: (_, key, fractional) => ({ getBounds: () => [name, key, fractional] }),
+test('updateCollector moves the encounter portrait to the new face key, keeps the collection one and makes missing ones', () => {
+    const kinds = [];
+    const FaceHandler = faceHandler(
+        { 'ca.cgjennings.apps.arkham.component.DefaultPortrait': function (key, original) {
+            if (typeof key !== 'string') return recordingPortrait(original);
+            return placed(original.scale, original.panX, original.panY, [100, 200], 'icon.svg', key);
+        } },
+        { 'handlers/Collector': { setDefaults: (_, kind, p) => kinds.push([kind, p.key]) } },
+    );
+    const front = { ...encounterFace('New'), usesCollection: true };
+    const handler = handlerOf(FaceHandler, front, { usesEncounter: false, usesCollection: false });
+    Object.assign(handler, { updateArt() {}, copyrightFaces: () => [], templateReplacementFaces: () => [] });
+    const collection = recordingPortrait('AHLCG-Face-Collection');
+    handler.portraitKinds = ['Collection', 'Encounter'];
+    handler.portraits = [collection, placed(34 / 200, 0, 0, [100, 200], 'icon.svg', 'Old-Encounter')];
+    const settings = clipSettings({
+        'Old-Encounter-portrait-clip-region': OLD,
+        'New-Encounter-portrait-clip-region': NEW,
     });
-    const settings = { get: key => (key === 'back-EncounterIcon-region' ? '1,2,3,4' : null) };
-    handler.faces = [iconFace('front'), iconFace('back')];
-    assert.deepEqual(handler.encounterReference({ settings }).bounds, ['back', 'EncounterIcon', true]);
-    handler.faces = [iconFace('front'), null];
-    assert.equal(handler.encounterReference({ settings }), null);
+
+    handler.updateCollector({ settings });
+    assert.equal(handler.portraits[0], collection);
+    assert.equal(handler.portraits[1].key, 'New-Encounter');
+    assert.equal(handler.portraits[1].scale, 28 / 200);
+    assert.deepEqual(kinds, [['Collection', 'AHLCG-Face-Collection'], ['Encounter', 'New-Encounter']]);
+
+    handler.portraitKinds = [];
+    handler.portraits = [];
+    handler.updateCollector({ settings });
+    assert.deepEqual(Array.from(handler.portraits, p => p.key), ['AHLCG-Face-Collection', 'New-Encounter']);
+});
+
+test('an encounter portrait already under the face key is kept as is', () => {
+    const handler = handlerOf(movingHandler(), encounterFace('Front'), null);
+    const p = placed(0.5, 6, -3);
+    const settings = clipSettings({ 'Front-Encounter-portrait-clip-region': NEW });
+    assert.equal(handler.rekeyEncounter({ settings }, p), p);
+    assert.deepEqual(p.sets, []);
+});
+
+test('placeEncounter refits a portrait from another clip to its own', () => {
+    const handler = handlerOf(faceHandler(), encounterFace('Front'), null);
+    const p = placed(34 / 200);
+    handler.placeEncounter({ settings: clipSettings({ 'Front-Encounter-portrait-clip-region': NEW }) }, p, OLD);
+    assert.equal(p.scale, 28 / 200);
+});
+
+// onRead with the portraits of a save, at the current version; the save's
+// encounter portrait was saved under savedKey
+function readCard(values, portrait, savedKey = portrait == null ? null : 'Front-Encounter') {
+    const FaceHandler = faceHandler({}, {
+        'se/diy': { FaceStyle: { TWO_FACES: 'two' } },
+        'faces/FaceUtils': { clearBleedMargin() {} },
+    });
+    const handler = handlerOf(FaceHandler, encounterFace('Front'), null);
+    handler.version = 32;
+    handler.config = {};
+    handler.updateCollector = () => {};
+    handler.readPortraits = () => {
+        handler.portraitKinds = portrait == null ? [] : ['Encounter'];
+        handler.portraits = portrait == null ? [] : [portrait];
+        return savedKey;
+    };
+    const settings = clipSettings(values);
+    handler.onRead({ settings, version: 32, setCornerRadius() {} }, null);
+    return settings.values;
+}
+
+test('a card that kept its encounter clip is refit from it, and the clip removed', () => {
+    const p = placed(34 / 200);
+    const values = readCard({
+        'AHLCG-Face-Encounter-portrait-clip-region': OLD,
+        'Front-Encounter-portrait-clip-region': NEW,
+    }, p);
+    assert.equal(p.scale, 28 / 200);
+    assert.deepEqual(Object.keys(values), ['Front-Encounter-portrait-clip-region']);
+});
+
+test('a card without a kept clip leaves its encounter icon in place', () => {
+    const p = placed(0.5, 6, -3);
+    readCard({ 'Front-Encounter-portrait-clip-region': NEW }, p);
+    assert.deepEqual(p.sets, []);
+});
+
+test('an icon saved under another key is refit from that key\'s clip', () => {
+    const p = placed(34 / 200);
+    readCard({
+        'AHLCG-Treachery-Encounter-portrait-clip-region': OLD,
+        'Front-Encounter-portrait-clip-region': NEW,
+    }, p, 'AHLCG-Treachery-Encounter');
+    assert.equal(p.scale, 28 / 200);
+});
+
+test('an icon saved under the shared key without a kept clip stays in place', () => {
+    const p = placed(0.5, 6, -3);
+    readCard({ 'Front-Encounter-portrait-clip-region': NEW }, p, 'AHLCG-Face-Encounter');
+    assert.deepEqual(p.sets, []);
+});
+
+test('a kept clip wins over the clip of the saved key', () => {
+    const p = placed(34 / 200);
+    readCard({
+        'AHLCG-Face-Encounter-portrait-clip-region': OLD,
+        'Front-Encounter-portrait-clip-region': NEW,
+    }, p, 'AHLCG-Face-Encounter');
+    assert.equal(p.scale, 28 / 200);
+});
+
+// an ObjectInputStream that reads the objects, then fails
+function stream(objects) {
+    return { readObject() { if (objects.length === 0) throw new Error('end'); return objects.shift(); } };
+}
+
+test('reading portraits returns the key the encounter portrait was saved under', () => {
+    const FaceHandler = faceHandler({}, { 'handlers/Collector': { update() {} } });
+    const handler = handlerOf(FaceHandler, encounterFace('Front'), null);
+    const reset = kinds => {
+        handler.art = [[], []];
+        handler.portraitKinds = kinds;
+        handler.portraits = kinds.map(() => null);
+    };
+    const diy = {};
+
+    reset(['Collection', 'Encounter']);
+    const saved = handler.readPortraits(diy, stream([recordingPortrait('AHLCG-Face-Collection'), recordingPortrait('AHLCG-Face-Encounter')]));
+    assert.equal(saved, 'AHLCG-Face-Encounter');
+    assert.equal(handler.portraits[1].key, 'Front-Encounter');
+    reset(['Encounter']);
+    assert.equal(handler.readPortraits(diy, stream([])), null);
+
+    reset(['Encounter']);
+    const legacy = ['Collection', 'Encounter'];
+    assert.equal(handler.readLegacyPortraits(diy, stream([recordingPortrait('a'), recordingPortrait('AHLCG-Act-Encounter')]), legacy), 'AHLCG-Act-Encounter');
+    assert.equal(handler.portraits[0].key, 'Front-Encounter');
+    reset(['Encounter']);
+    assert.equal(handler.readLegacyPortraits(diy, stream([recordingPortrait('a')]), legacy), null);
+});
+
+test('an encounter portrait missing from the save stays as created', () => {
+    const p = placed(0.5, 6, -3);
+    readCard({ 'Front-Encounter-portrait-clip-region': NEW }, p, null);
+    assert.deepEqual(p.sets, []);
+});
+
+test('a card that draws no encounter set drops a kept clip', () => {
+    assert.deepEqual(readCard({ 'AHLCG-Face-Encounter-portrait-clip-region': OLD }, null), {});
 });
