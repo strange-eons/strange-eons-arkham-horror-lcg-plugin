@@ -91,7 +91,7 @@ strangeEonsRenderTest {
             excludes.addAll("**/filled-1.png", "components/key/*")
             // official card references, whose backs differ from their fronts
             excludes.add("**/ref*-1.png")
-            for (variant in listOf("reversed", "reversedReturnTo")) trimMask("components/act/$variant-1.png", 988, 718, 45, 22)
+            for (variant in listOf("reversed", "reversedReturnTo", "reversedLongText")) trimMask("components/act/$variant-1.png", 988, 718, 45, 22)
             for (variant in listOf("reversed", "reversedReturnTo", "reversedPerInvestigator")) {
                 trimMask("components/agenda/$variant-1.png", 564, 718, 45, 22)
             }

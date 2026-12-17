@@ -20,9 +20,10 @@ define([
     strings,
     ui
 ) {
-    // the act's outline, as fractions of the body region
+    // the act's outline, as fractions of the body region; the step stays
+    // clear of the top of the clue circle
     const OutlineX = [0.0, 0.0, 0.715, 0.83, 0.83, 1.0, 1.0];
-    const OutlineY = [0.0, 1.0, 1.0, 0.957, 0.85, 0.85, 0.0];
+    const OutlineY = [0.0, 1.0, 1.0, 0.957, 0.79, 0.79, 0.0];
     // collector regions, moved along the bottom of a reversed card
     const Collector = [
         'Artist',
