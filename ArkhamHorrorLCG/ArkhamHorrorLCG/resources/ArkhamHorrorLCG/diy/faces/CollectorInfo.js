@@ -91,9 +91,10 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
         return new InversionFilter().filter(image, null);
     }
 
-    // the region, moved left to end at x if it would otherwise pass it
-    function endAt(region, x) {
-        if (x - region.width < region.x) region.x = x - region.width;
+    // the region, moved left to end at x if it would otherwise pass it, or
+    // always when packed
+    function endAt(region, x, packed) {
+        if (packed || x - region.width < region.x) region.x = x - region.width;
         return region;
     }
 
@@ -124,8 +125,12 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
     }
 
     // returns the left edge of the icon
-    function paintCollectionIcon(diy, g, sheet, face, portrait, x) {
-        var region = endAt(face.collectorRegion(diy, 'CollectionIcon'), x);
+    function paintCollectionIcon(diy, g, sheet, face, portrait, x, packed) {
+        var region = endAt(
+            face.collectorRegion(diy, 'CollectionIcon'),
+            x,
+            packed
+        );
         var icon;
         if (String(diy.settings.get('CollectionType', '0')) === '0')
             icon = setIconBitmap(g, diy.settings.get('Collection'), region);
@@ -141,12 +146,16 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
         return region.x;
     }
 
-    function paintEncounterNumber(g, diy, sheet, face, box, x) {
+    function paintEncounterNumber(g, diy, sheet, face, box, x, packed) {
         var number = String(diy.settings.get('EncounterNumber', ''));
         var total = String(diy.settings.get('EncounterTotal', ''));
         if (number === '' && total === '') return;
 
-        var region = endAt(face.collectorRegion(diy, 'EncounterNumber'), x);
+        var region = endAt(
+            face.collectorRegion(diy, 'EncounterNumber'),
+            x,
+            packed
+        );
         region.y += parseInt(FaceUtils.plugin().collectionFontOffset);
 
         var separator = ' / ';
@@ -379,20 +388,23 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
         var faceIndex = sheet.getSheetIndex();
         var side = Sides[faceIndex];
         var x = sheet.getTemplateWidth() - 2 * FaceUtils.bleedPixels(sheet);
+        // a packing face sets the icon and encounter number against the
+        // collection number, when there is one, not in their own regions
+        var packed = false;
 
         if (
             String(diy.settings.get('ShowCollectionNumber' + side, '1')) === '1'
         ) {
-            x =
-                paintCollectionNumber(
-                    g,
-                    diy,
-                    sheet,
-                    face,
-                    boxes.collectionNumber,
-                    collector.suffix,
-                    x
-                ) - 3;
+            let left = paintCollectionNumber(
+                g,
+                diy,
+                sheet,
+                face,
+                boxes.collectionNumber,
+                collector.suffix,
+                x
+            );
+            packed = face.packCollector === true && left < x;
             x =
                 paintCollectionIcon(
                     diy,
@@ -400,7 +412,8 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
                     sheet,
                     face,
                     collector.collection,
-                    x
+                    left - 3,
+                    packed
                 ) - 11;
         } else x -= 21;
 
@@ -411,7 +424,15 @@ define(['faces/FaceUtils', 'se/imageutils', 'se/strings', 'se/java'], function (
             encounterNumber !== false &&
             String(diy.settings.get('ShowEncounterNumber' + side, '1')) === '1'
         ) {
-            paintEncounterNumber(g, diy, sheet, face, boxes.encounterNumber, x);
+            paintEncounterNumber(
+                g,
+                diy,
+                sheet,
+                face,
+                boxes.encounterNumber,
+                x,
+                packed
+            );
         }
 
         if (String(diy.settings.get('ShowCopyright' + side, '1')) === '1') {

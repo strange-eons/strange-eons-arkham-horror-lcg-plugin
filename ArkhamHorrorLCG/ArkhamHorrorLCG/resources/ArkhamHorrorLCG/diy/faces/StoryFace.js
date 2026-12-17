@@ -17,6 +17,8 @@ define([
     StoryFace.prototype.template = 'AHLCG-StoryFace';
     StoryFace.prototype.invertCollectionIcon = false;
     StoryFace.prototype.compactEncounterTotal = true;
+    // the footer sits right, clear of the frame's diagonal
+    StoryFace.prototype.packCollector = true;
     StoryFace.prototype.usesTemplateReplacement = true;
 
     // FillFlavor<suffix> puts a victory block that ends the side at the

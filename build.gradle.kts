@@ -98,7 +98,7 @@ strangeEonsRenderTest {
             for (face in listOf("enemy", "tokenRules", "treachery", "treacheryLocation", "asset", "skill", "location", "enemyLocation")) {
                 trimMask("components/$face/*", 670, 1018, 50, 26)
             }
-            trimMask("components/story/*", 570, 974, 46, 26)
+            trimMask("components/story/*", 430, 968, 200, 34)
             trimMask("components/event/*", 630, 1012, 90, 34)
             trimMask("components/investigator/*", 995, 715, 45, 22)
             trimMask("components/act/*", 570, 718, 45, 22)
