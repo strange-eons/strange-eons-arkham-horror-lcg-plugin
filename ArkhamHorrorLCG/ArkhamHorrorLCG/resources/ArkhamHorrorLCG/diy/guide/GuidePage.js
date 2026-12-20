@@ -72,7 +72,8 @@ define([
         return even ? ImageUtils.mirror(image, true, false) : image;
     }
 
-    // the page's template, with a title page's translated header and label
+    // the page's template with its bleed (g is translated to the trim edge),
+    // with a title page's translated header and label
     function paintTemplate(card, g, diy, sheet, labelBox) {
         var ImageUtils = imageutils.ImageUtils;
         var type = card.type(sheet.getSheetIndex());
@@ -80,7 +81,13 @@ define([
         var base = ImageUtils.get(
             diy.settings.get('AHLCG-' + type + page + '-template')
         );
-        var region = new common.Region(0, 0, base.getWidth(), base.getHeight());
+        var bleed = FaceUtils.bleedPixels(sheet);
+        var region = new common.Region(
+            -bleed,
+            -bleed,
+            base.getWidth(),
+            base.getHeight()
+        );
         sheet.paintImage(
             g,
             templateImage(card, diy, sheet, type, page),
